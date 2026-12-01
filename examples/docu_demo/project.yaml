@@ -1,0 +1,16 @@
+name: demo_docu
+type: docu
+docu:
+  scenes: scenes.json
+  clips_dir: clips
+  clip_provider: file        # veo khi chốt engine
+  langs: [vi, en]
+tts:
+  narrator: {provider: dummy, voice: Riko, style: "Người dẫn chuyện phim tài liệu, giọng Bắc"}
+  cast:
+    LVC: {provider: dummy, voice: Cruz, style: "Cụ già, giọng Bắc, trầm"}
+brand:
+  watermark_text: ["ChimSe", "@kentv2194"]
+video: {width: 1280, height: 720, fps: 24}
+publish:
+  title: "Demo phim tư liệu"

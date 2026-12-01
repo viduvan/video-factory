@@ -1,0 +1,5 @@
+# Kịch truyền thanh nhiều vai – cần cast_with_llm hoặc thẻ [Vai] trong văn bản
+tts: {narrator: {style: "Người dẫn chuyện, giọng Bắc, truyền cảm"}}
+audio: {pause_sentence: 0.3, pause_paragraph: 0.7, pause_chapter: 2.0}
+music: {gain_db: -15, duck_db: -12}
+story: {visual_mode: kenburns, change_every: 20, cast_with_llm: true}

@@ -1,0 +1,63 @@
+# Video Factory (vf)
+
+Bộ công cụ dựng video end-to-end, điều khiển hoàn toàn bằng dữ liệu. Có 2 dây chuyền:
+
+| Dây chuyền | Dùng cho | Đầu vào | Đầu ra |
+|---|---|---|---|
+| `docu` | Phim tư liệu/giáo dục ngắn (kiểu ĐKNT 1907) | `scenes.json` + clip (Flow/Veo) | MP4 không phụ đề, MP4 phụ đề VI/EN, ASS/SRT, metadata |
+| `story` | Truyện nghe 30 phút – 5 giờ (6 preset) | `.txt` truyện | MP4 (nền lặp, stream-copy), SRT kèm, chương YouTube |
+
+> Nguyên tắc: **timeline là dữ liệu**. Không gõ tay mốc giây. Sửa file → `vf run` → chỉ phần thay đổi được làm lại (cache theo hash).
+
+## Cài đặt
+```bash
+pip install -e ".[dev]"          # + ".[gemini]" / ".[edge]" khi chốt engine
+# cần ffmpeg + ffprobe trong PATH
+vf info                           # xem engine & preset đang có
+pytest -q                         # 8 test (unit + e2e với engine dummy)
+```
+
+## Dùng nhanh
+```bash
+vf init story projects/truyen1    # tạo dự án từ mẫu
+vf run projects/truyen1/project.yaml
+vf run projects/truyen1/project.yaml --only tts      # chỉ ingest + TTS + audio + SRT
+vf init docu projects/phim1
+vf run projects/phim1/project.yaml --only prompts   # xuất veo_prompts.txt (dùng với Flow ngay hôm nay)
+```
+
+## Cấu trúc
+```
+vf/
+├─ config.py              project.yaml schema (pydantic) + merge preset
+├─ cli.py                 vf run | init | info
+├─ core/
+│  ├─ cache.py            cache theo nội dung (hash)
+│  ├─ ffmpeg.py           wrapper ffmpeg/ffprobe
+│  ├─ tts/                interface + registry + service (song song, cache, QC, retry)
+│  │  └─ providers/       dummy (test) · gemini · edge   ← thêm engine = thêm 1 file
+│  ├─ qc.py               kiểm tra độ dài/ký tự, khoảng lặng, cao độ giọng (F0)
+│  ├─ audio.py            ghép streaming (an toàn cho 5h), nhạc nền crossfade, sidechain ducking, loudnorm
+│  ├─ subs.py             SRT/ASS, tách câu dài, chống chồng, chữ tiêu đề gắn cảnh + fade
+│  ├─ publish.py          chương YouTube, mô tả, thẻ → youtube_metadata.json
+│  └─ video/              normalize, ken burns, loop stream-copy, xfade chain, mux, burn, watermark
+├─ story/                 ingest (chương/đoạn/thẻ [Vai]) · pipeline · presets/*.yaml
+└─ docu/                  schema (scenes.json + bible) · clips (file | veo) · pipeline
+```
+
+## Điểm cắm engine (chốt sau)
+| Điểm cắm | Interface | Hiện có | Dự kiến |
+|---|---|---|---|
+| TTS | `core/tts/base.py: TTSProvider.synthesize()` | dummy, gemini, edge | vbee, fpt.ai, viXTTS/F5 (local GPU) |
+| Clip | `docu/clips.py: ClipProvider.get()` | file (Flow export), veo (stub) | Veo API (Gemini/Vertex) |
+| LLM (gán vai, dịch EN, kịch bản) | – | – | `core/llm/` (Gemini/Claude) |
+| ASR QC | `core/qc.py` | đo F0 / khoảng lặng | faster-whisper kiểm ngôn ngữ/giọng |
+| Upload | `core/publish.py` | metadata JSON | YouTube Data API |
+
+## Bài học ĐKNT đã đưa vào code
+- Chuyển cảnh mặc định bằng **xfade** (không chèn hình tĩnh).
+- Cảnh có thoại lồng tiếng → **tắt toàn bộ tiếng gốc của cảnh** (`replace_dialog_audio`).
+- Chữ tiêu đề **gắn với cảnh**, không đè sang cảnh sau, có `\fad`.
+- Nhạc nền **tự hạ âm lượng khi có giọng** (sidechain), không có khoảng lặng.
+- Watermark kênh **nung sẵn vào clip nền ngắn** → video 5h không phải mã hóa lại.
+- Prompt Veo ghép từ **bible** (nhân vật/bối cảnh/"giọng Bắc") → nhất quán giữa các cảnh.

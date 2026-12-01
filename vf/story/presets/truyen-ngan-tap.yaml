@@ -1,0 +1,4 @@
+tts: {narrator: {style: "Người kể chuyện, giọng Bắc, tự nhiên"}}
+audio: {pause_sentence: 0.35, pause_paragraph: 0.9, pause_chapter: 4.0}
+music: {gain_db: -16, duck_db: -12}
+story: {visual_mode: loop, change_every: 45}

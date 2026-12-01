@@ -1,0 +1,4 @@
+tts: {narrator: {style: "Giọng trầm, chậm, thì thầm, căng thẳng", speed: 0.95}}
+audio: {pause_sentence: 0.45, pause_paragraph: 1.2, pause_chapter: 3.0}
+music: {gain_db: -18, duck_db: -12}
+story: {visual_mode: loop, change_every: 60}

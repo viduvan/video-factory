@@ -1,0 +1,25 @@
+[project]
+name = "video-factory"
+version = "0.1.0"
+description = "End-to-end pipeline: documentary shorts (docu) and audio-story videos (story)"
+requires-python = ">=3.10"
+dependencies = ["pydantic>=2", "pyyaml", "typer>=0.9", "numpy"]
+
+[project.optional-dependencies]
+gemini = ["google-genai"]
+edge = ["edge-tts"]
+qc = ["faster-whisper"]
+dev = ["pytest"]
+
+[project.scripts]
+vf = "vf.cli:app"
+
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+include = ["vf*"]
+
+[tool.setuptools.package-data]
+"vf.story" = ["presets/*.yaml"]

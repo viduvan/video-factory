@@ -1,0 +1,22 @@
+name: demo_truyen
+type: story
+story:
+  source: input/truyen.txt
+  preset: doc-truyen
+  visual_mode: color          # loop | kenburns | color
+  visual_pool: ["assets/broll/*.mp4"]
+tts:
+  narrator: {provider: dummy, voice: narrator}   # đổi sang gemini / edge khi chốt engine
+  cast:
+    Mẹ: {provider: dummy, voice: female_mid}
+  concurrency: 4
+music:
+  pool: ["assets/music/*.mp3", "assets/music/*.wav"]
+brand:
+  watermark_text: ["ChimSe", "@kentv2194"]
+video: {width: 1280, height: 720, fps: 24}
+publish:
+  title: "Cậu Bé Bên Sông | Truyện Đọc Đêm Khuya"
+  description_header: "Truyện ngắn về cậu bé An và ước mơ học chữ."
+  tags: ["truyện đêm khuya", "truyện ngắn", "audio truyện"]
+  hashtags: ["TruyenDemKhuya", "AudioTruyen"]

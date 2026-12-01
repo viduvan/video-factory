@@ -1,0 +1,18 @@
+{
+  "title": "Demo phim tư liệu",
+  "bible": {
+    "characters": {"LVC": "Cụ Lương Văn Can, 53 tuổi, râu bạc, áo the đen, khăn xếp."},
+    "places": {"HANGDAO": "Phố Hàng Đào, Hà Nội 1907, nhà ống mái ngói."},
+    "style": "Phim tư liệu, tông sepia, ánh sáng tự nhiên, 16:9."
+  },
+  "scenes": [
+    {"id": "S01", "mood": "mystery", "veo_prompt": "Đèn dầu cháy trong bóng tối.",
+     "narration": [{"text": "Năm 1907, giữa lòng Hà Nội, một ngôi trường được mở ra.", "en": "In 1907, in the heart of Hanoi, a school opened its doors.", "at": 0.5}],
+     "onscreen": [{"text": "1907 – NGỌN ĐUỐC KHAI SÁNG", "en": "1907 – THE TORCH OF ENLIGHTENMENT"}]},
+    {"id": "S02", "mood": "hopeful", "bible": ["LVC", "HANGDAO"], "veo_prompt": "Cụ đứng trước cửa nhà.",
+     "dialog": [{"role": "LVC", "text": "Ta mở trường ngay tại ngôi nhà này.", "en": "We will open the school right here in this house.", "at": 1.0}],
+     "onscreen": [{"text": "Tháng 3/1907", "en": "March 1907"}]},
+    {"id": "S03", "mood": "hopeful", "transition": "fadeblack:1.0",
+     "narration": [{"text": "Ngọn lửa đã được thắp lên thì không dễ dập tắt.", "en": "A flame once lit is not easily put out.", "at": 0.5}]}
+  ]
+}

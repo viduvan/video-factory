@@ -1,0 +1,135 @@
+"""project.yaml schema (pydantic). One file drives a whole video."""
+from __future__ import annotations
+from pathlib import Path
+from typing import Literal, Optional
+import yaml
+from pydantic import BaseModel, Field
+
+
+class VoiceCfg(BaseModel):
+    provider: str = "dummy"            # dummy | gemini | edge | (plug-in)
+    voice: str = "default"
+    style: str = ""                    # free-text style prompt (e.g. "giọng Bắc Hà Nội")
+    speed: float = 1.0
+    extra: dict = Field(default_factory=dict)
+
+
+class TTSCfg(BaseModel):
+    narrator: VoiceCfg = VoiceCfg()
+    cast: dict[str, VoiceCfg] = Field(default_factory=dict)   # role -> voice
+    concurrency: int = 4
+    max_retries: int = 2
+
+
+class AudioCfg(BaseModel):
+    loudness_lufs: float = -16.0
+    pause_sentence: float = 0.35
+    pause_paragraph: float = 0.8
+    pause_chapter: float = 2.0
+
+
+class MusicCfg(BaseModel):
+    enabled: bool = True
+    pool: list[str] = Field(default_factory=list)   # glob patterns
+    gain_db: float = -14.0                          # level when nobody speaks
+    duck_db: float = -10.0                          # extra attenuation under voice
+    crossfade: float = 3.0
+
+
+class SubsCfg(BaseModel):
+    srt: bool = True
+    burn: bool = False
+    translate_to: list[str] = Field(default_factory=list)   # e.g. ["en"]
+    font: str = "DejaVu Sans"
+    size: int = 30
+    narr_color: str = "&H0000E6FF"   # ASS BGR, yellow
+    dial_color: str = "&H00FFFFFF"
+    max_chars: int = 84
+
+
+class BrandCfg(BaseModel):
+    watermark_text: list[str] = Field(default_factory=list)   # ["ChimSe", "@kentv2194"]
+    watermark_opacity: float = 0.45
+    intro: Optional[str] = None
+    outro: Optional[str] = None
+
+
+class VideoCfg(BaseModel):
+    width: int = 1920
+    height: int = 1080
+    fps: int = 24
+    crf: int = 20
+    preset: str = "veryfast"
+
+
+class PublishCfg(BaseModel):
+    title: str = ""
+    description_header: str = ""
+    tags: list[str] = Field(default_factory=list)
+    hashtags: list[str] = Field(default_factory=list)
+    language: str = "vi"
+    ai_disclosure: bool = True
+
+
+class StoryCfg(BaseModel):
+    source: str                                     # txt / md / docx(later) path
+    preset: str = "doc-truyen"
+    chunk_chars: int = 600
+    chapter_regex: str = r"^(Chương|CHƯƠNG|Chapter|Phần|PHẦN)\s+[\w\dIVXLC]+.*$"
+    visual_mode: Literal["loop", "kenburns", "color"] = "loop"
+    visual_pool: list[str] = Field(default_factory=list)
+    change_every: float = 90.0
+    cast_with_llm: bool = False
+
+
+class DocuCfg(BaseModel):
+    scenes: str = "scenes.json"
+    clips_dir: str = "clips"
+    default_transition: str = "fade:0.8"
+    replace_dialog_audio: bool = True               # mute WHOLE original clip audio when a scene has dubbed dialog
+    clip_provider: str = "file"                     # file | veo (adapter, engine TBD)
+    music_moods: dict[str, list[str]] = Field(default_factory=dict)   # mood -> glob patterns
+    duck_clip_db: float = -16.0                     # original clip audio under narration
+    langs: list[str] = Field(default_factory=lambda: ["vi"])         # subtitle versions to burn
+
+
+class Project(BaseModel):
+    name: str
+    type: Literal["story", "docu"]
+    out_dir: str = "out"
+    cache_dir: str = ".vfcache"
+    tts: TTSCfg = TTSCfg()
+    audio: AudioCfg = AudioCfg()
+    music: MusicCfg = MusicCfg()
+    subs: SubsCfg = SubsCfg()
+    brand: BrandCfg = BrandCfg()
+    video: VideoCfg = VideoCfg()
+    publish: PublishCfg = PublishCfg()
+    story: Optional[StoryCfg] = None
+    docu: Optional[DocuCfg] = None
+
+    # resolved at load time
+    root: Path = Field(default=Path("."), exclude=True)
+
+    def p(self, rel: str | Path) -> Path:
+        rel = Path(rel)
+        return rel if rel.is_absolute() else (self.root / rel)
+
+
+def _deep_merge(base: dict, over: dict) -> dict:
+    out = dict(base)
+    for k, v in over.items():
+        out[k] = _deep_merge(out[k], v) if isinstance(v, dict) and isinstance(out.get(k), dict) else v
+    return out
+
+
+def load(path: str | Path) -> Project:
+    path = Path(path).resolve()
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    if data.get("type") == "story":
+        from .story.presets import load_preset
+        preset = (data.get("story") or {}).get("preset", "doc-truyen")
+        data = _deep_merge(load_preset(preset), data)
+    proj = Project.model_validate(data)
+    proj.root = path.parent
+    return proj
