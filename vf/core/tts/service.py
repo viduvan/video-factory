@@ -46,7 +46,9 @@ class TTSService:
     def render_one(self, line: Line) -> Rendered:
         v = self._voice(line.role)
         prov = self._provider(v.provider)
-        req = TTSRequest(line.text, v.voice, v.style, v.speed, v.extra)
+        extra = dict(v.extra)
+        extra.update({k: line.meta[k] for k in ("take", "emotion") if line.meta.get(k)})   # per-line take/emotion
+        req = TTSRequest(line.text, v.voice, v.style, v.speed, extra)
         k = key(prov.cache_salt(), req.text, req.voice, req.style, req.speed, req.extra)
         out = self.cache.path("tts", k, "wav")
         issues: list[str] = []

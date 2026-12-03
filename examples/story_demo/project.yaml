@@ -5,8 +5,9 @@ story:
   preset: doc-truyen
   visual_mode: color          # loop | kenburns | color
   visual_pool: ["assets/broll/*.mp4"]
+llm: {provider: ollama, model: "qwen3:14b"}      # dùng cho agent casting / reviewer / publisher
 tts:
-  narrator: {provider: dummy, voice: narrator}   # đổi sang gemini / edge khi chốt engine
+  narrator: {provider: dummy, voice: narrator}   # máy thật: {provider: vieneu, voice: <tên giọng Bắc>}
   cast:
     Mẹ: {provider: dummy, voice: female_mid}
   concurrency: 4

@@ -61,3 +61,34 @@ vf/
 - Nhạc nền **tự hạ âm lượng khi có giọng** (sidechain), không có khoảng lặng.
 - Watermark kênh **nung sẵn vào clip nền ngắn** → video 5h không phải mã hóa lại.
 - Prompt Veo ghép từ **bible** (nhân vật/bối cảnh/"giọng Bắc") → nhất quán giữa các cảnh.
+
+## Chế độ đa agent (`vf agents`)
+
+```
+                 ┌──────────────── ORCHESTRATOR (điều phối) ────────────────┐
+                 │ giao việc theo DAG · chấm tiêu chí · gửi yêu cầu làm lại │
+                 │ (về chính agent hoặc agent phía trước) · dừng chờ người  │
+                 └───────────────────────────────────────────────────────────┘
+ story: ingest → text_prep → [casting] → voice ⇄ voice_qc → music → editor ⇄ video_qc → publisher
+ docu : research → script → translate → clips(⏸ Flow) → docu_editor ⇄ video_qc
+ reviewer (LLM Qwen3) chấm các tiêu chí dạng rubric cho mọi agent
+```
+
+| Loại tiêu chí | Ai chấm | Ví dụ |
+|---|---|---|
+| `auto` | code Python trên metrics | tỉ lệ câu lỗi ≤ 2%, -16 ± 1.5 LUFS, không lặng > 4 s |
+| `reviewer` | Qwen3-14B qua Ollama | "chỉ dùng dữ kiện trong factsheet", "thoại từ ngữ miền Bắc" |
+| `human` | bạn | duyệt factsheet, kịch bản, clip, bản cuối |
+
+- Tiêu chí có `rework="voice"` → khi `voice_qc` trượt, điều phối gửi **danh sách câu lỗi** về agent `voice` để đọc lại đúng các câu đó.
+- Mỗi task có `max_attempts`; hết lượt → `failed`, ghi lý do vào `out/agent_log.jsonl`.
+- Một model GPU tại một thời điểm (`core/gpu.py`); LLM được cache theo prompt → chạy lại/tiếp tục không tốn GPU, kết quả giống hệt.
+- Sửa ngưỡng/tiêu chí tại `vf/agents/teams.py`.
+
+```bash
+ollama pull qwen3:14b
+vf agents list
+vf agents run projects/truyen1/project.yaml           # dừng ở cổng duyệt → xem out/pending_approval.json
+vf agents approve projects/truyen1/project.yaml       # hoặc: vf agents reject ... --note "tiêu đề quá giật"
+vf agents run projects/truyen1/project.yaml           # chạy lại (cache) và đi tiếp
+```

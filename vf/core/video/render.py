@@ -72,11 +72,12 @@ def loop_to_length(clips: list[Path], total: float, out: Path, seed: int = 0) ->
 
 
 def mux(video: Path, audio: Path, out: Path, srt: Path | None = None, lang: str = "vie") -> Path:
+    """Length = audio length (video is made slightly longer and cut here)."""
     args = ["-i", video, "-i", audio]
     maps = ["-map", "0:v", "-map", "1:a"]
     if srt:
         args += ["-i", srt]; maps += ["-map", "2:s", "-c:s", "mov_text", "-metadata:s:s:0", f"language={lang}"]
-    run(args + maps + ["-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", out])
+    run(args + maps + ["-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-t", f"{duration(audio):.3f}", out])
     return out
 
 

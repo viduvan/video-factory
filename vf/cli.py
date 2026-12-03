@@ -43,5 +43,43 @@ def info():
     typer.echo(f"Story presets : {list_presets()}")
 
 
+agents_app = typer.Typer(help="Multi-agent mode: orchestrator + specialised agents")
+app.add_typer(agents_app, name="agents")
+
+
+@agents_app.command("list")
+def agents_list():
+    """Show every agent and its single responsibility."""
+    from .agents.base import all_agents
+    from .agents import teams, reviewer  # noqa: F401
+    for a in all_agents().values():
+        typer.echo(f"{a.name:12s} {'[LLM] ' if a.uses_llm else '      '}{a.role}")
+
+
+@agents_app.command("run")
+def agents_run(project: Path, auto_approve: bool = typer.Option(False, help="skip human gates")):
+    """Run the plan; stops at a human gate (then use `vf agents approve/reject` and run again – cached)."""
+    require()
+    from .agents.runner import build
+    res = build(project, auto_approve=auto_approve).run()
+    typer.echo(json.dumps(res, ensure_ascii=False, indent=2))
+    pend = config.load(project)
+    p = pend.p(pend.out_dir) / "pending_approval.json"
+    if any("waiting_human" in v for v in res.values()) and p.exists():
+        typer.echo(f"\n⏸ Chờ duyệt – xem {p} rồi chạy: vf agents approve {project}  |  vf agents reject {project} --note '...'")
+
+
+@agents_app.command("approve")
+def agents_approve(project: Path, note: str = ""):
+    from .agents.runner import decide
+    typer.echo(f"approved: {decide(project, True, note)}")
+
+
+@agents_app.command("reject")
+def agents_reject(project: Path, note: str = typer.Option(..., help="what must be fixed")):
+    from .agents.runner import decide
+    typer.echo(f"rejected: {decide(project, False, note)}")
+
+
 if __name__ == "__main__":
     app()

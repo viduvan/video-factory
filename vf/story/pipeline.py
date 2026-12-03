@@ -8,6 +8,7 @@ from ..core.tts import TTSService
 from ..core import audio as A, subs as S, publish as P
 from ..core.video import render as R
 from ..core.video.brand import watermark_filter
+from ..core.ffmpeg import duration
 from ..core.log import get
 from . import ingest
 
@@ -38,7 +39,7 @@ def run(proj: Project, stages: set[str] | None = None) -> dict:
     # 3. assemble voice track + cues
     voice = out / "voice.wav"
     cues = A.assemble(rendered, voice)
-    total = cues[-1].end + 1.5
+    total = duration(voice)
     id2start = {c.line_id: c.start for c in cues}
     chap_marks = [(id2start.get(i, 0.0), t) for i, t in marks]
 
@@ -63,7 +64,7 @@ def run(proj: Project, stages: set[str] | None = None) -> dict:
         clips = [R.kenburns_clip(f, v, cache, sc.change_every, wm, seed=i) for i, f in enumerate(files)]
     else:
         clips = [R.color_clip(v, cache, 60, wm=wm)]
-    bg = R.loop_to_length(clips, total, out / "bg.mp4")
+    bg = R.loop_to_length(clips, total + 2, out / "bg.mp4")
 
     # 7. mux (+ soft subtitle track) ; optional burn
     final = R.mux(bg, mixed, out / f"{proj.name}.mp4", srt if proj.subs.srt else None)

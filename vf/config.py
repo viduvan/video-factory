@@ -80,6 +80,7 @@ class StoryCfg(BaseModel):
     visual_pool: list[str] = Field(default_factory=list)
     change_every: float = 90.0
     cast_with_llm: bool = False
+    pron: dict[str, str] = Field(default_factory=dict)       # custom pronunciations: "ĐKNT": "Đông Kinh Nghĩa Thục"
 
 
 class DocuCfg(BaseModel):
@@ -91,6 +92,16 @@ class DocuCfg(BaseModel):
     music_moods: dict[str, list[str]] = Field(default_factory=dict)   # mood -> glob patterns
     duck_clip_db: float = -16.0                     # original clip audio under narration
     langs: list[str] = Field(default_factory=lambda: ["vi"])         # subtitle versions to burn
+    topic: str = ""
+    sources: list[str] = Field(default_factory=list)                 # research notes (txt/md) for the research agent
+    target_scenes: int = 30
+
+
+class LLMCfg(BaseModel):
+    provider: Literal["ollama", "none"] = "ollama"
+    model: str = "qwen3:14b"
+    host: str = "http://127.0.0.1:11434"
+    num_ctx: int = 8192
 
 
 class Project(BaseModel):
@@ -105,6 +116,7 @@ class Project(BaseModel):
     brand: BrandCfg = BrandCfg()
     video: VideoCfg = VideoCfg()
     publish: PublishCfg = PublishCfg()
+    llm: LLMCfg = LLMCfg()
     story: Optional[StoryCfg] = None
     docu: Optional[DocuCfg] = None
 

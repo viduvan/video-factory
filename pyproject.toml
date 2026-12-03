@@ -9,6 +9,7 @@ dependencies = ["pydantic>=2", "pyyaml", "typer>=0.9", "numpy"]
 gemini = ["google-genai"]
 edge = ["edge-tts"]
 qc = ["faster-whisper"]
+local = ["vieneu", "faster-whisper"]   # [Unverified] PyPI name of VieNeu – xem README của VieNeu-TTS
 dev = ["pytest"]
 
 [project.scripts]

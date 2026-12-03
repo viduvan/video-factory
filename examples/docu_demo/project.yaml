@@ -5,6 +5,10 @@ docu:
   clips_dir: clips
   clip_provider: file        # veo khi chốt engine
   langs: [vi, en]
+  topic: "Đông Kinh Nghĩa Thục 1907"
+  sources: ["research/notes.md"]   # tài liệu cho agent research
+  target_scenes: 30
+llm: {provider: ollama, model: "qwen3:14b"}
 tts:
   narrator: {provider: dummy, voice: Riko, style: "Người dẫn chuyện phim tài liệu, giọng Bắc"}
   cast:
