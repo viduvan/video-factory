@@ -196,7 +196,7 @@ def run_motion(proj: Project, stages: set[str] | None = None) -> dict:
     bed = None
     pm = proj.music
     if pm.enabled:
-        if pm.generator in ("acestep", "dummy"):
+        if pm.generator in ("stableaudio", "acestep", "dummy"):
             from ..core.gen import music_tracks
             files = [str(f) for f in music_tracks(pm.mood, total, cache, pm.generator, min(pm.track_len, total + 5), pm.mood_extra)]
         else:

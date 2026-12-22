@@ -94,9 +94,9 @@ vf agents run projects/truyen1/project.yaml           # chạy lại (cache) và
 ```
 
 ## Engine local (miễn phí) – nhạc & ảnh
-- `music.generator: acestep` → agent `music` tự tạo nhạc theo `music.mood` (story, calm, horror, kids, hopeful, vietnamese…) bằng ACE-Step 1.5, cache theo prompt.
-- `story.image_engine: flux` → agent `illustrator` (Qwen3 viết prompt từng chương, FLUX.1-schnell vẽ) → `editor` dựng Ken Burns theo từng chương.
-- Cài đặt: `bash scripts/setup_local.sh` · Đo máy: `python scripts/bench.py` → gửi `bench_report.json`.
+- `music.generator: stableaudio` (Stable Audio 3 Small-Music, ~2,4 GB VRAM, tối đa 120 giây/bản; cần chấp nhận điều khoản trên Hugging Face) hoặc `acestep` → agent `music` tự tạo nhạc theo `music.mood` (story, calm, horror, kids, hopeful, vietnamese…) cache theo prompt.
+- `story.image_engine: flux2klein` (FLUX.2-klein-4B Q8, Apache-2.0) hoặc `flux` → agent `illustrator` (Qwen3 viết prompt từng chương, FLUX vẽ) → `editor` dựng Ken Burns theo từng chương.
+- Cài đặt: `bash scripts/setup_local.sh`, rồi `conda activate video-factory` · Đo máy: `python scripts/bench.py` → gửi `bench_report.json`.
 
 ## Claude Code làm tổng đạo diễn / tổng biên tập
 ```bash

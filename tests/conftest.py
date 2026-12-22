@@ -27,3 +27,11 @@ def docu_proj(tmp_path):
     for sid, col in [("S01", "orange"), ("S02", "brown"), ("S03", "navy")]:
         make_clip(d / "clips" / f"{sid}.mp4", col)
     return d / "project.yaml"
+
+
+@pytest.fixture(autouse=True)
+def no_whisper(monkeypatch):
+    """The dummy voice is a tone, so real speech recognition would rightly reject it (and needs the GPU)."""
+    def off():
+        raise RuntimeError("speech recognition is off in tests")
+    monkeypatch.setattr("vf.core.asr.load_whisper", off)

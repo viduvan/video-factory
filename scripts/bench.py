@@ -1,4 +1,4 @@
-"""Đo nhanh từng engine local trên máy: thời gian, hệ số thời gian thực (RTF), VRAM đỉnh.
+"""Đo nhanh từng engine local trên máy: thời gian, hệ số thời gian thực (RTF), VRAM đỉnh, RAM đỉnh.
 Chạy: python scripts/bench.py [--only tts,llm,img,music,asr]  → in bảng và ghi bench_report.json"""
 from __future__ import annotations
 import argparse, json, subprocess, sys, threading, time, traceback
@@ -9,8 +9,14 @@ TEXT = ("Ngày xưa, ở một ngôi làng nhỏ bên bờ sông Hồng, có m�
         "Con sông chảy hiền hòa, ánh nắng trải vàng trên mặt nước, và cậu thường ngồi trên bến, nhìn những con thuyền xuôi ngược.")
 
 
+def ram_used_mb():
+    m = {l.split(":")[0]: int(l.split()[1]) for l in open("/proc/meminfo")}
+    return (m["MemTotal"] - m["MemAvailable"]) // 1024
+
+
 class VRAM:
-    def __init__(self): self.peak = 0; self._go = True
+    """Peak VRAM and system RAM in use on the whole machine (other apps included)."""
+    def __init__(self): self.peak = self.ram = 0; self._go = True
     def __enter__(self):
         def poll():
             while self._go:
@@ -19,6 +25,7 @@ class VRAM:
                     self.peak = max(self.peak, v)
                 except Exception:
                     pass
+                self.ram = max(self.ram, ram_used_mb())
                 time.sleep(0.5)
         self.t = threading.Thread(target=poll, daemon=True); self.t.start(); return self
     def __exit__(self, *a): self._go = False; self.t.join(1)
@@ -46,24 +53,24 @@ def b_llm():
 
 def b_img():
     from vf.core.gen import gen_image
-    gen_image("warm up", OUT / "warm.png", 512, 512, "flux")
-    t = time.time(); gen_image("a quiet Vietnamese riverside village at dawn, cinematic digital painting, no text", OUT / "img.png", 1344, 768, "flux")
+    gen_image("warm up", OUT / "warm.png", 512, 512, "flux2klein")
+    t = time.time(); gen_image("a quiet Vietnamese riverside village at dawn, cinematic digital painting, no text", OUT / "img.png", 1344, 768, "flux2klein")
     return {"seconds": round(time.time() - t, 2), "file": str(OUT / "img.png")}
 
 
 def b_music():
     from vf.core.gen import gen_music, MOOD_PROMPTS
-    t = time.time(); out = gen_music(MOOD_PROMPTS["story"], 30, OUT / "music.wav", "acestep")
+    t = time.time(); out = gen_music(MOOD_PROMPTS["story"], 30, OUT / "music.wav", "stableaudio")
     el = time.time() - t
     return {"seconds": round(el, 2), "audio_s": round(dur(out), 2), "rtf": round(el / dur(out), 3), "file": str(out)}
 
 
 def b_asr():
-    from faster_whisper import WhisperModel
+    from vf.core.asr import load_whisper
     src = OUT / "tts.wav"
     if not src.exists():
         return {"skip": "run tts first"}
-    m = WhisperModel("large-v3-turbo", device="cuda", compute_type="float16")
+    m = load_whisper()
     t = time.time(); segs, _ = m.transcribe(str(src), language="vi"); txt = " ".join(s.text for s in segs)
     import difflib
     return {"seconds": round(time.time() - t, 2), "similarity": round(difflib.SequenceMatcher(None, TEXT.lower(), txt.lower()).ratio(), 3)}
@@ -78,12 +85,12 @@ if __name__ == "__main__":
         try:
             with VRAM() as vr:
                 r = TESTS[k]()
-            r["vram_peak_mb"] = vr.peak
+            r["vram_peak_mb"], r["ram_peak_mb"] = vr.peak, vr.ram
         except Exception as e:
             r = {"error": f"{type(e).__name__}: {e}", "trace": traceback.format_exc()[-600:]}
         rep[k] = r; print(json.dumps(r, ensure_ascii=False))
     Path("bench_report.json").write_text(json.dumps(rep, ensure_ascii=False, indent=2), encoding="utf-8")
-    print("\n| engine | thời gian (s) | RTF | VRAM đỉnh (MB) | ghi chú |\n|---|---|---|---|---|")
+    print("\n| engine | thời gian (s) | RTF | VRAM đỉnh (MB) | RAM đỉnh (MB) | ghi chú |\n|---|---|---|---|---|---|")
     for k, r in rep.items():
-        print(f"| {k} | {r.get('seconds','-')} | {r.get('rtf','-')} | {r.get('vram_peak_mb','-')} | {r.get('error') or r.get('similarity') or r.get('title') or ''} |")
+        print(f"| {k} | {r.get('seconds','-')} | {r.get('rtf','-')} | {r.get('vram_peak_mb','-')} | {r.get('ram_peak_mb','-')} | {r.get('error') or r.get('similarity') or r.get('title') or ''} |")
     print("\nGửi file bench_report.json cho Claude để chỉnh ngưỡng/cấu hình.")

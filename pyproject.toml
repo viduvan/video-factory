@@ -8,7 +8,7 @@ dependencies = ["pydantic>=2", "pyyaml", "typer>=0.9", "numpy", "playwright"]
 [project.optional-dependencies]
 gemini = ["google-genai"]
 edge = ["edge-tts"]
-qc = ["faster-whisper"]
+qc = ["faster-whisper", "av<18"]          # faster-whisper 1.2.1 breaks with av 19 (metadata_errors removed)
 local = ["vieneu", "faster-whisper"]   # [Unverified] PyPI name of VieNeu – xem README của VieNeu-TTS
 dev = ["pytest"]
 
@@ -25,3 +25,6 @@ include = ["vf*"]
 [tool.setuptools.package-data]
 "vf.story" = ["presets/*.yaml"]
 "vf.motion" = ["runtime.html", "styles/*"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]      # tests import helpers from tests.conftest

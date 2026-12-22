@@ -87,12 +87,13 @@ def mix(voice_wav: Path, out: Path, music_wav: Path | None = None, music_gain_db
         fc = f"[0:a]loudnorm=I={lufs}:TP=-1.5:LRA=11[o]"
     else:
         parts, mixes = [], ["[v1]"]
-        parts.append("[0:a]asplit=2[v1][vsc]")
+        st = "aformat=channel_layouts=stereo"   # FFmpeg 4.4: sidechaincompress fails if the layout is left open
+        parts.append(f"[0:a]{st},asplit=2[v1][vsc]")
         idx = 1
         if music_wav is not None:
             inputs += ["-i", music_wav]
             ratio = max(2, min(20, abs(duck_db) / 1.5))
-            parts.append(f"[{idx}:a]volume={music_gain_db}dB[mu]")
+            parts.append(f"[{idx}:a]volume={music_gain_db}dB,{st}[mu]")
             parts.append(f"[mu][vsc]sidechaincompress=threshold=0.02:ratio={ratio:.1f}:attack=80:release=600[duck]")
             mixes.append("[duck]")
             idx += 1

@@ -124,15 +124,16 @@ class VoiceQCAgent(Agent):
 
     def _asr(self, rendered, sample):
         try:
-            from faster_whisper import WhisperModel  # type: ignore
+            import faster_whisper  # type: ignore  # noqa: F401
         except ImportError:
             return {}
         from ..core import gpu
+        from ..core.asr import load_whisper
         import difflib, random
         picks = random.Random(0).sample(rendered, max(1, int(len(rendered) * sample)))
         out = {}
         with gpu.slot("whisper"):
-            m = WhisperModel("large-v3-turbo", device="cuda", compute_type="float16")
+            m = load_whisper()
             for r in picks:
                 segs, _ = m.transcribe(str(r.wav), language="vi")
                 hyp = " ".join(s.text for s in segs).lower()
@@ -174,7 +175,7 @@ class MusicAgent(Agent):
         pm = ctx.proj.music
         bed, files = None, []
         if pm.enabled:
-            if pm.generator in ("acestep", "dummy"):
+            if pm.generator in ("stableaudio", "acestep", "dummy"):
                 extra = pm.mood_extra + (("; " + task.feedback[-1]) if task.feedback else "")
                 files = [str(f) for f in music_tracks(pm.mood, total, ctx.cache, pm.generator, pm.track_len, extra.strip("; "))]
             else:

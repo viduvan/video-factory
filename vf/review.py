@@ -49,8 +49,8 @@ def _sheet(frames: list[Path], out: Path, cols=4, labels: list[str] | None = Non
 
 def _asr(video: Path, ref: str) -> dict:
     try:
-        from faster_whisper import WhisperModel  # type: ignore
-        m = WhisperModel("large-v3-turbo", device="cuda", compute_type="float16")
+        from .core.asr import load_whisper
+        m = load_whisper()
         segs, _ = m.transcribe(str(video), language="vi")
         segs = [(round(s.start, 1), s.text.strip()) for s in segs]
     except Exception as e:

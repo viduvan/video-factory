@@ -30,7 +30,7 @@ class AudioCfg(BaseModel):
 
 class MusicCfg(BaseModel):
     enabled: bool = True
-    generator: Literal["pool", "acestep", "dummy"] = "pool"     # pool = files in `pool`; acestep = local generation
+    generator: Literal["pool", "stableaudio", "acestep", "dummy"] = "pool"     # pool = files in `pool`; stableaudio (<=120 s/track) | acestep = local generation
     mood: str = "story"                                         # key of core.gen.MOOD_PROMPTS or free text
     mood_extra: str = ""
     track_len: float = 150.0
@@ -85,7 +85,7 @@ class StoryCfg(BaseModel):
     change_every: float = 90.0
     cast_with_llm: bool = False
     pron: dict[str, str] = Field(default_factory=dict)
-    image_engine: Literal["none", "flux", "dummy"] = "none"    # illustrator agent (kenburns per chapter)
+    image_engine: Literal["none", "flux2klein", "flux", "dummy"] = "none"    # illustrator agent (kenburns per chapter)
     image_style: str = "cinematic digital painting, soft light, rich detail, no text, no watermark"       # custom pronunciations: "ĐKNT": "Đông Kinh Nghĩa Thục"
 
 
