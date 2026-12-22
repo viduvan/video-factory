@@ -3,7 +3,7 @@ name = "video-factory"
 version = "0.1.0"
 description = "End-to-end pipeline: documentary shorts (docu) and audio-story videos (story)"
 requires-python = ">=3.10"
-dependencies = ["pydantic>=2", "pyyaml", "typer>=0.9", "numpy"]
+dependencies = ["pydantic>=2", "pyyaml", "typer>=0.9", "numpy", "playwright"]
 
 [project.optional-dependencies]
 gemini = ["google-genai"]
@@ -24,3 +24,4 @@ include = ["vf*"]
 
 [tool.setuptools.package-data]
 "vf.story" = ["presets/*.yaml"]
+"vf.motion" = ["runtime.html", "styles/*"]

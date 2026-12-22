@@ -92,3 +92,30 @@ vf agents run projects/truyen1/project.yaml           # dừng ở cổng duyệ
 vf agents approve projects/truyen1/project.yaml       # hoặc: vf agents reject ... --note "tiêu đề quá giật"
 vf agents run projects/truyen1/project.yaml           # chạy lại (cache) và đi tiếp
 ```
+
+## Engine local (miễn phí) – nhạc & ảnh
+- `music.generator: acestep` → agent `music` tự tạo nhạc theo `music.mood` (story, calm, horror, kids, hopeful, vietnamese…) bằng ACE-Step 1.5, cache theo prompt.
+- `story.image_engine: flux` → agent `illustrator` (Qwen3 viết prompt từng chương, FLUX.1-schnell vẽ) → `editor` dựng Ken Burns theo từng chương.
+- Cài đặt: `bash scripts/setup_local.sh` · Đo máy: `python scripts/bench.py` → gửi `bench_report.json`.
+
+## Claude Code làm tổng đạo diễn / tổng biên tập
+```bash
+cd ~/Desktop/video-factory && bash scripts/install_claude_config.sh   # chép claude-config/ → .claude/ (1 lần)
+claude                                          # mở Claude Code trong repo (đọc CLAUDE.md)
+/review-run projects/truyen1/project.yaml      # chạy → đóng gói bằng chứng → subagent chấm → approve/reject → lặp
+```
+- `CLAUDE.md`: lệnh + tiêu chuẩn kênh. `.claude/agents/`: `fact-checker`, `script-editor`, `visual-qa`, `publish-editor`.
+- `vf review pack <project>` tạo `out/review/` (REVIEW.md, contact sheet có mốc thời gian, loudness, khoảng lặng, ASR so với kịch bản).
+- `.claude/settings.json` chỉ cho phép chạy `vf …`, ffprobe/ffmpeg trích khung, pytest, git đọc; chặn `rm`, `git push`, `curl`.
+- Claude **không** tự duyệt bản cuối và clip Flow, **không** đăng YouTube – các bước đó hỏi bạn.
+
+## /gen-video – video đồ hoạ chuyển động từ một chủ đề
+```bash
+vf motion styles                                   # edu-navy, whiteboard, paper-cutout, cinematic-dark, compare-split
+vf motion new projects/qtks --style edu-navy       # sửa motion.json (docs/MOTION_SCHEMA.md)
+vf motion stills projects/qtks/project.yaml        # xem nhanh 1 khung/cảnh
+vf run projects/qtks/project.yaml                  # dựng MP4 1080p30 + SRT + metadata
+# hoặc trong Claude Code:  /gen-video "Giới thiệu ngành Quản trị Khách sạn – ĐH Điện lực" --style edu-navy --len 75
+```
+Giọng đọc: `tts.narrator.provider` nhận một engine hoặc chuỗi dự phòng – `gemini` (key miễn phí AI Studio, tự giãn nhịp theo quota),
+`aistudio` (file tạo trên trang AI Studio → `tts_inbox/<id>.wav`, `vf tts requests|import`), `vieneu`, `edge`, ví dụ `"gemini,vieneu"`.

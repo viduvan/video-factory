@@ -12,6 +12,16 @@ class TTSRequest:
     style: str = ""
     speed: float = 1.0
     extra: dict = field(default_factory=dict)
+    line_id: str = ""            # not part of the cache key; used by the inbox/manual provider
+    inbox: str = ""              # folder for externally made audio (not part of the cache key)
+
+
+class RateLimited(RuntimeError):
+    """Provider quota hit (e.g. Gemini free tier) – service falls back to the next provider."""
+
+
+class NeedsInbox(RuntimeError):
+    """Audio must be produced outside the pipeline (AI Studio web, by Claude/browser or by hand)."""
 
 
 class TTSProvider(ABC):

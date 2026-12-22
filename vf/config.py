@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 
 class VoiceCfg(BaseModel):
-    provider: str = "dummy"            # dummy | gemini | edge | (plug-in)
+    provider: str = "dummy"            # one engine or a fallback chain: "gemini,vieneu" | "aistudio" | "vieneu" | "edge" | "dummy"
     voice: str = "default"
     style: str = ""                    # free-text style prompt (e.g. "giọng Bắc Hà Nội")
     speed: float = 1.0
@@ -30,6 +30,10 @@ class AudioCfg(BaseModel):
 
 class MusicCfg(BaseModel):
     enabled: bool = True
+    generator: Literal["pool", "acestep", "dummy"] = "pool"     # pool = files in `pool`; acestep = local generation
+    mood: str = "story"                                         # key of core.gen.MOOD_PROMPTS or free text
+    mood_extra: str = ""
+    track_len: float = 150.0
     pool: list[str] = Field(default_factory=list)   # glob patterns
     gain_db: float = -14.0                          # level when nobody speaks
     duck_db: float = -10.0                          # extra attenuation under voice
@@ -80,7 +84,9 @@ class StoryCfg(BaseModel):
     visual_pool: list[str] = Field(default_factory=list)
     change_every: float = 90.0
     cast_with_llm: bool = False
-    pron: dict[str, str] = Field(default_factory=dict)       # custom pronunciations: "ĐKNT": "Đông Kinh Nghĩa Thục"
+    pron: dict[str, str] = Field(default_factory=dict)
+    image_engine: Literal["none", "flux", "dummy"] = "none"    # illustrator agent (kenburns per chapter)
+    image_style: str = "cinematic digital painting, soft light, rich detail, no text, no watermark"       # custom pronunciations: "ĐKNT": "Đông Kinh Nghĩa Thục"
 
 
 class DocuCfg(BaseModel):
@@ -104,9 +110,20 @@ class LLMCfg(BaseModel):
     num_ctx: int = 8192
 
 
+class MotionCfg(BaseModel):
+    script: str = "motion.json"
+    style: str = "edu-navy"            # see vf/motion/styles/*.md
+    fps: int = 30
+    watermark: bool = False
+    lead_first: float = 1.4
+    lead: float = 0.5
+    tail: float = 0.7
+    tail_last: float = 2.8
+
+
 class Project(BaseModel):
     name: str
-    type: Literal["story", "docu"]
+    type: Literal["story", "docu", "motion"]
     out_dir: str = "out"
     cache_dir: str = ".vfcache"
     tts: TTSCfg = TTSCfg()
@@ -119,6 +136,7 @@ class Project(BaseModel):
     llm: LLMCfg = LLMCfg()
     story: Optional[StoryCfg] = None
     docu: Optional[DocuCfg] = None
+    motion: Optional[MotionCfg] = None
 
     # resolved at load time
     root: Path = Field(default=Path("."), exclude=True)

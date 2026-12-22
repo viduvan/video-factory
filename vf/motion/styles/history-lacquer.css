@@ -1,0 +1,8 @@
+/* Lịch sử – sơn mài (bản tối): nền đen nâu, son đỏ, vàng thếp, chữ kem. Nhiễu phim tối. */
+:root{--bg1:#2a1a12;--bg2:#1b110c;--bg3:#0e0907;--accent:#c8402c;--accent2:#d9a441;--text:#f2e6cf;--muted:#b49f80;
+--card:rgba(242,230,207,.06);--cardb:rgba(217,164,65,.38);--head:'VF Lora',Lora,Georgia,serif;--body:'VF Sans','Source Sans 3',Arial,sans-serif;
+--sea:#1d2a2c;--land:#3a2a1d;--sheet:#2e2017;--ink:#f0d9a8;--capbg:rgba(0,0,0,.72);--capfg:#f2e6cf;--capkw:#d9a441;--fx:archive-dark}
+.card{box-shadow:0 0 0 1px rgba(217,164,65,.15) inset,0 18px 36px rgba(0,0,0,.5)!important;border-radius:10px!important}
+.kicker{font-family:var(--body);letter-spacing:.34em;color:var(--accent2)!important}
+svg.ic{stroke:var(--accent2)!important;stroke-width:1.5!important}
+.line{background:linear-gradient(90deg,var(--accent2),var(--accent))!important}

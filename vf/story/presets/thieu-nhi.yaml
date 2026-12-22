@@ -1,4 +1,4 @@
 tts: {narrator: {style: "Giọng kể chuyện cho bé, nhẹ nhàng, chậm, ấm áp", speed: 0.92}}
 audio: {pause_sentence: 0.5, pause_paragraph: 1.1, pause_chapter: 3.0}
-music: {gain_db: -14, duck_db: -10}
+music: {mood: kids, gain_db: -14, duck_db: -10}
 story: {visual_mode: kenburns, change_every: 15}

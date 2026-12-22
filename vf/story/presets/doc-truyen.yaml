@@ -1,6 +1,6 @@
 # 1 người đọc toàn bộ – tiểu thuyết, truyện dài
 tts: {narrator: {style: "Người đọc truyện, giọng Bắc Hà Nội, trầm ấm, nhịp vừa"}}
 audio: {pause_sentence: 0.35, pause_paragraph: 0.9, pause_chapter: 2.5}
-music: {gain_db: -16, duck_db: -12}
+music: {mood: story, gain_db: -16, duck_db: -12}
 story: {visual_mode: loop, change_every: 90}
 subs: {srt: true, burn: false}

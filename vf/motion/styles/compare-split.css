@@ -1,0 +1,4 @@
+/* So sánh A – B, đánh giá: nền sáng trung tính, hai màu đối lập */
+:root{--bg1:#f4f6f9;--bg2:#e8ecf2;--bg3:#dde3eb;--accent:#2563eb;--accent2:#e11d48;--text:#0f172a;--muted:#475569;
+--card:#ffffff;--cardb:rgba(15,23,42,.12);--head:Inter,sans-serif;--body:Inter,sans-serif;--fx:none}
+.card{box-shadow:0 12px 30px rgba(15,23,42,.08)!important}

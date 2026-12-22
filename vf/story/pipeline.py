@@ -32,7 +32,7 @@ def run(proj: Project, stages: set[str] | None = None) -> dict:
         return {"lines": len(lines)}
 
     # 2. TTS (cached, parallel, QC)
-    rendered = TTSService(proj.tts, cache).render_all(lines)
+    rendered = TTSService(proj.tts, cache, inbox=proj.p("tts_inbox")).render_all(lines)
     flagged = [{"id": r.line.id, "qc": r.qc, "text": r.line.text[:80]} for r in rendered if r.qc]
     (out / "qc_report.json").write_text(json.dumps(flagged, ensure_ascii=False, indent=2), encoding="utf-8")
 

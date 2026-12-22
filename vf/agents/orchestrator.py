@@ -68,6 +68,11 @@ class Orchestrator:
             rep = Report(t.id, agent.name, ok=False, notes=f"{type(e).__name__}: {e}")
             self._event(type="error", task=t.id, trace=traceback.format_exc()[-1500:])
 
+        if rep.wait:                               # blocked on outside work: pause, don't burn an attempt
+            t.attempt -= 1; t.status = "waiting_human"; self.ctx.reports[t.id] = rep
+            self._event(type="waiting_input", task=t.id, notes=rep.notes, metrics=rep.metrics)
+            log.info("⏸ %s chờ đầu vào bên ngoài: %s", t.id, rep.notes)
+            return
         # 1) auto checks (skipped when the agent itself crashed -> it reworks itself)
         for c in (t.criteria if rep.ok else []):
             if c.judge == "auto" and c.check:
@@ -111,7 +116,7 @@ class Orchestrator:
             by_target.setdefault(c.rework or t.id, []).append(f"[{c.id}] {rep.checks[c.id]['reason'] or c.desc}")
         if not rep.ok:
             by_target.setdefault(t.id, []).insert(0, f"[run] {rep.notes}")
-        self._event(type="reject", task=t.id, reasons=notes)
+        self._event(type="reject", task=t.id, reasons=notes, metrics=rep.metrics)
         log.info("✘ %s chưa đạt: %s", t.id, " | ".join(notes)[:300])
         for target, msgs in by_target.items():
             tt = self.tasks[target]

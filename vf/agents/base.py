@@ -39,6 +39,7 @@ class Report:
     artifacts: dict[str, str] = field(default_factory=dict)
     metrics: dict[str, Any] = field(default_factory=dict)
     notes: str = ""
+    wait: bool = False            # True = blocked on outside work (clips, AI Studio audio); not a failure
     checks: dict[str, dict] = field(default_factory=dict)   # criterion id -> {passed, reason, judge}
 
     def to_json(self):

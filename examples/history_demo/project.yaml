@@ -1,0 +1,9 @@
+name: dknt_1907
+type: motion
+motion: {script: motion.json, style: history-archive, fps: 30, watermark: true}
+brand: {watermark_text: ["ChimSe", "@kentv2194"]}
+tts:
+  # đổi provider: gemini | aistudio | vieneu | edge  (xem CLAUDE.md – chuỗi dự phòng)
+  narrator: {provider: dummy, voice: Charon, style: "Người dẫn phim tài liệu lịch sử, giọng nam Bắc chuẩn Hà Nội, trầm, chậm rãi, trang trọng"}
+music: {generator: acestep, mood: history, track_len: 120, gain_db: -16}
+publish: {title: "Đông Kinh Nghĩa Thục 1907 – Ngôi trường khiến thực dân lo ngại"}

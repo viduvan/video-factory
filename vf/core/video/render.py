@@ -71,6 +71,13 @@ def loop_to_length(clips: list[Path], total: float, out: Path, seed: int = 0) ->
     return out
 
 
+def concat(parts: list[Path], out: Path) -> Path:
+    lst = out.with_suffix(".txt")
+    lst.write_text("".join(f"file '{Path(c).resolve()}'\n" for c in parts))
+    run(["-f", "concat", "-safe", "0", "-i", lst, "-c", "copy", out])
+    return out
+
+
 def mux(video: Path, audio: Path, out: Path, srt: Path | None = None, lang: str = "vie") -> Path:
     """Length = audio length (video is made slightly longer and cut here)."""
     args = ["-i", video, "-i", audio]

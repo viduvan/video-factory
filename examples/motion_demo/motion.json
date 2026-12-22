@@ -1,0 +1,38 @@
+{
+  "title": "Ngành Quản trị Khách sạn – Trường Đại học Điện lực",
+  "header": "EPU  ·  QUẢN TRỊ KHÁCH SẠN",
+  "scenes": [
+    {"type": "hook", "narration": "Bạn yêu thích ngành dịch vụ, muốn làm việc trong một môi trường năng động và hội nhập quốc tế?",
+     "data": {"q": "Yêu thích ngành dịch vụ?", "sub": "Năng động · Chuyên nghiệp · Hội nhập quốc tế", "icons": ["bell", "plane", "globe", "dish", "bed", "heart"]}},
+    {"type": "title", "narration": "Trường Đại học Điện lực đào tạo ngành Quản trị khách sạn, mã ngành bảy tám một không hai không một, xét tuyển các tổ hợp A00, A01, D01 và D07.",
+     "data": {"kicker": "TRƯỜNG ĐẠI HỌC ĐIỆN LỰC", "title": "Quản trị<br>Khách sạn", "subtitle": "Hotel Management",
+              "chips": [{"label": "MÃ NGÀNH", "value": "7810201", "kw": "mã ngành", "size": 84}, {"label": "TỔ HỢP XÉT TUYỂN", "value": "A00 · A01 · D01 · D07", "kw": "xét tuyển", "size": 52}]}},
+    {"type": "cards", "narration": "Sinh viên được trang bị kiến thức về quản trị lưu trú, nhà hàng, tổ chức sự kiện, marketing và tài chính trong kinh doanh khách sạn.",
+     "data": {"kicker": "CHƯƠNG TRÌNH HỌC", "heading": "Kiến thức chuyên ngành", "items": [
+       {"label": "Quản trị lưu trú", "icon": "bed", "kw": "lưu trú"}, {"label": "Nhà hàng & ẩm thực", "icon": "dish", "kw": "nhà hàng"},
+       {"label": "Tổ chức sự kiện", "icon": "cal", "kw": "sự kiện"}, {"label": "Marketing khách sạn", "icon": "mega", "kw": "marketing"},
+       {"label": "Tài chính – doanh thu", "icon": "chart", "kw": "tài chính"}]}},
+    {"type": "rings", "narration": "Cùng với đó là các kỹ năng giao tiếp, ngoại ngữ, làm việc nhóm và chăm sóc khách hàng một cách chuyên nghiệp.",
+     "data": {"kicker": "PHẨM CHẤT NGHỀ", "heading": "Kỹ năng mềm & ngoại ngữ", "items": [
+       {"label": "Giao tiếp", "icon": "chat", "kw": "giao tiếp"}, {"label": "Ngoại ngữ", "icon": "globe", "kw": "ngoại ngữ"},
+       {"label": "Làm việc nhóm", "icon": "team", "kw": "làm việc nhóm"}, {"label": "Chăm sóc khách hàng", "icon": "heart", "kw": "chăm sóc"}]}},
+    {"type": "timeline", "narration": "Chương trình chú trọng thực hành, sinh viên được thực tập tại các khách sạn và doanh nghiệp du lịch ngay trong quá trình học.",
+     "data": {"kicker": "ĐỊNH HƯỚNG ỨNG DỤNG", "heading": "Học đi đôi với hành", "steps": [
+       {"title": "Lý thuyết", "desc": "tại giảng đường", "kw": "chương trình"}, {"title": "Thực hành", "desc": "nghiệp vụ khách sạn", "kw": "thực hành"},
+       {"title": "Thực tập", "desc": "tại khách sạn & doanh nghiệp du lịch", "kw": "thực tập"}]}},
+    {"type": "stairs", "narration": "Sau khi tốt nghiệp, bạn có thể đảm nhận các vị trí lễ tân, quản lý buồng phòng, nhà hàng, kinh doanh và marketing khách sạn, rồi tiến tới vị trí quản lý.",
+     "data": {"kicker": "SAU KHI TỐT NGHIỆP", "heading": "Lộ trình nghề nghiệp", "items": [
+       {"label": "Lễ tân", "icon": "bell", "kw": "lễ tân"}, {"label": "Buồng phòng", "icon": "bed", "kw": "buồng phòng"},
+       {"label": "Nhà hàng", "icon": "dish", "kw": "nhà hàng"}, {"label": "Sales & Marketing", "icon": "mega", "kw": "kinh doanh"},
+       {"label": "Quản lý khách sạn", "icon": "star", "kw": "vị trí quản lý"}]}},
+    {"type": "hub", "narration": "Không chỉ vận hành, ngành học còn gắn liền với hoạt động quảng bá du lịch: tham gia hội chợ du lịch, sáng tạo nội dung trên mạng xã hội, tổ chức famtrip và các sự kiện giới thiệu điểm đến.",
+     "data": {"kicker": "MỞ RỘNG", "heading": "Hoạt động quảng bá du lịch", "center_icon": "globe", "items": [
+       {"label": "Hội chợ du lịch", "icon": "tent", "kw": "hội chợ"}, {"label": "Nội dung mạng xã hội", "icon": "phone", "kw": "mạng xã hội"},
+       {"label": "Famtrip", "icon": "plane", "kw": "famtrip"}, {"label": "Sự kiện quảng bá điểm đến", "icon": "flag", "kw": "sự kiện giới thiệu"}]}},
+    {"type": "chart", "narration": "Du lịch Việt Nam đang trên đà phát triển, mở ra nhu cầu lớn về nguồn nhân lực có chuyên môn và kỹ năng quản trị.",
+     "data": {"kicker": "TRIỂN VỌNG", "heading": "Du lịch Việt Nam phát triển", "side_title": "Nhu cầu lớn",
+              "side_text": "về nhân lực có chuyên môn<br>và kỹ năng quản trị", "note": "Biểu đồ minh họa xu hướng, không thể hiện số liệu thực tế"}},
+    {"type": "closing", "narration": "Quản trị khách sạn tại Trường Đại học Điện lực, khởi đầu cho hành trình chuyên nghiệp của bạn trong ngành dịch vụ.",
+     "data": {"kicker": "TRƯỜNG ĐẠI HỌC ĐIỆN LỰC", "title": "Quản trị Khách sạn", "tagline": "Khởi đầu hành trình chuyên nghiệp trong ngành dịch vụ", "url": "tuyensinh.epu.edu.vn"}}
+  ]
+}

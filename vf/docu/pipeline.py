@@ -88,7 +88,7 @@ def run_docu(proj: Project, stages: set[str] | None = None) -> dict:
         for k, d in enumerate(sc.dialog):
             if d.dub:
                 lines.append(Line(f"{sc.id}_d{k}", d.text, d.role)); place.append((i, d, "Dial"))
-    rendered = TTSService(proj.tts, cache).render_all(lines)
+    rendered = TTSService(proj.tts, cache, inbox=proj.p("tts_inbox")).render_all(lines)
 
     clip_audio = _read(base)
     N = len(clip_audio)

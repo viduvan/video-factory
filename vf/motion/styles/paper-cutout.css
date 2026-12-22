@@ -1,0 +1,5 @@
+/* Lịch sử, kể chuyện thiếu nhi: lớp giấy cắt chồng nhau, màu đất */
+:root{--bg1:#f3e6cf;--bg2:#ead7b6;--bg3:#dcc39a;--accent:#b5482e;--accent2:#2f7f7a;--text:#3a2a1c;--muted:#6b5641;
+--card:#fbf3e4;--cardb:rgba(58,42,28,.25);--head:Lora,serif;--body:Inter,sans-serif;--fx:paper}
+.card{box-shadow:0 10px 0 -2px #d9c19a,0 18px 30px rgba(58,42,28,.25)!important;border-radius:12px!important}
+svg.ic{stroke:#b5482e!important}

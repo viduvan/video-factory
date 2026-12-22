@@ -1,0 +1,5 @@
+/* Giải thích kiến thức kiểu bảng trắng: nền giấy trắng, mực đen, nét vẽ hiện dần */
+:root{--bg1:#ffffff;--bg2:#f7f7f4;--bg3:#efeee9;--accent:#1f5fbf;--accent2:#e2662d;--text:#1d1d1f;--muted:#55565c;
+--card:rgba(255,255,255,.9);--cardb:#1d1d1f;--head:Lora,serif;--body:Inter,sans-serif;--fx:grid}
+.card{border-width:2.5px!important;border-radius:18px!important;box-shadow:4px 5px 0 #1d1d1f}
+svg.ic{stroke:#1d1d1f!important;stroke-width:1.4!important}

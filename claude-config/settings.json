@@ -1,0 +1,36 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(vf agents run:*)",
+      "Bash(vf agents list:*)",
+      "Bash(vf agents approve:*)",
+      "Bash(vf agents reject:*)",
+      "Bash(vf review pack:*)",
+      "Bash(vf review status:*)",
+      "Bash(vf info:*)",
+      "Bash(python -m vf:*)",
+      "Bash(ffprobe:*)",
+      "Bash(ffmpeg -v error -ss:*)",
+      "Bash(pytest:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Read(./**)",
+      "Bash(vf run:*)",
+      "Bash(vf motion:*)",
+      "Bash(vf tts:*)",
+      "Bash(vf init:*)",
+      "WebSearch",
+      "WebFetch"
+    ],
+    "deny": [
+      "Bash(rm:*)",
+      "Bash(git push:*)",
+      "Bash(git reset --hard:*)",
+      "Bash(curl:*)",
+      "Bash(wget:*)",
+      "Read(./.env)",
+      "Read(./**/*.key)"
+    ]
+  }
+}

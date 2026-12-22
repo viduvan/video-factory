@@ -102,8 +102,15 @@ class VoiceAgent(Agent):
         for l in _lines(ctx):
             if l.id in bad:   # new take: different seed -> new cache key
                 l.meta["take"] = l.meta.get("take", 0) + 1
-        svc = TTSService(ctx.proj.tts, ctx.cache)
-        rendered = svc.render_all(_lines(ctx))
+        from ..core.tts import InboxPending
+        svc = TTSService(ctx.proj.tts, ctx.cache, inbox=ctx.proj.p("tts_inbox"))
+        try:
+            rendered = svc.render_all(_lines(ctx))
+        except InboxPending as e:
+            return self.report(task, wait=True, artifacts={"requests": e.manifest},
+                               notes=f"{len(e.missing)} câu chờ giọng từ AI Studio → tạo file <id>.wav trong tts_inbox/ "
+                                     f"(danh sách: {e.manifest}) rồi chạy lại",
+                               metrics={"missing": len(e.missing), "missing_ids": e.missing[:50]})
         ctx.state["rendered"] = rendered
         return self.report(task, metrics={"lines": len(rendered), "retaken": len(bad),
                                           "seconds": round(sum(r.duration for r in rendered), 1)})
@@ -159,18 +166,66 @@ class VoiceQCAgent(Agent):
 @register
 class MusicAgent(Agent):
     name = "music"
-    role = "Chuẩn bị nhạc nền đủ độ dài theo mood (thư viện hoặc ACE-Step)"
+    role = "Chuẩn bị nhạc nền đủ độ dài theo mood: thư viện có sẵn hoặc tự tạo bằng ACE-Step (local)"
 
     def run(self, task, ctx):
+        from ..core.gen import music_tracks
         total = sum(r.duration + r.line.pause_after for r in ctx.state["rendered"]) + 3
         pm = ctx.proj.music
-        bed = None
+        bed, files = None, []
         if pm.enabled:
-            bed = A.build_music_bed([str(ctx.proj.p(g)) for g in pm.pool], total, ctx.out / "music_bed.wav",
-                                    seed=task.attempt, crossfade=pm.crossfade)
+            if pm.generator in ("acestep", "dummy"):
+                extra = pm.mood_extra + (("; " + task.feedback[-1]) if task.feedback else "")
+                files = [str(f) for f in music_tracks(pm.mood, total, ctx.cache, pm.generator, pm.track_len, extra.strip("; "))]
+            else:
+                files = [str(ctx.proj.p(g)) for g in pm.pool]
+            bed = A.build_music_bed(files, total, ctx.out / "music_bed.wav", seed=task.attempt, crossfade=pm.crossfade)
         ctx.state["music"] = bed
         return self.report(task, artifacts={"music": str(bed)} if bed else {},
-                           metrics={"has_music": bool(bed), "seconds": round(total, 1)})
+                           metrics={"has_music": bool(bed), "tracks": len(files), "seconds": round(total, 1),
+                                    "required": bool(pm.enabled)})
+
+
+@register
+class IllustratorAgent(Agent):
+    name = "illustrator"
+    role = "Viết prompt minh hoạ cho từng chương (Qwen3) và vẽ ảnh bằng FLUX.1-schnell local"
+    uses_llm = True
+    SYS = ("You write prompts for an image model to illustrate chapters of a Vietnamese audio story. For each chapter give ONE "
+           "English prompt (≤ 60 words) describing a scene that matches the chapter, in Vietnamese setting where relevant. "
+           "Never include text, letters, logos, watermarks or real famous people. "
+           'Return JSON {"items":[{"chapter":0,"prompt":"..."}]}.')
+
+    def run(self, task, ctx):
+        from ..core.gen import image_cached
+        sc, v = ctx.proj.story, ctx.proj.video
+        chapters = ctx.state.get("chapters", [])
+        by_ch: dict[int, str] = {}
+        for l in ctx.state["lines"]:
+            c = l.meta.get("chapter", 0)
+            if len(by_ch.get(c, "")) < 1200:
+                by_ch[c] = (by_ch.get(c, "") + " " + l.text).strip()
+        fb = ("\nFIX REQUEST: " + task.feedback[-1]) if task.feedback else ""
+        if ctx.llm is not None:
+            res = ctx.llm.chat_json(self.SYS, f"Style: {sc.image_style}{fb}\n\n" +
+                                    "\n\n".join(f"Chapter {i} – {t}:\n{by_ch.get(i, '')}" for i, t in enumerate(chapters)))
+            prompts = {int(it.get("chapter", -1)): it.get("prompt", "") for it in res.get("items", [])}
+        else:
+            prompts = {}
+        imgs, missing = [], []
+        for i, t in enumerate(chapters):
+            pr = prompts.get(i) or f"{t}, {sc.image_style}"
+            if sc.image_style not in pr:
+                pr = f"{pr}, {sc.image_style}"
+            try:
+                imgs.append(str(image_cached(pr, ctx.cache, sc.image_engine, 1344, 768, seed=task.attempt)))
+            except Exception as e:
+                missing.append(f"{i}: {e}"); imgs.append("")
+        ctx.state["images"] = imgs
+        p = ctx.save_json("illustrations.json", [{"chapter": i, "title": t, "prompt": prompts.get(i, ""), "image": imgs[i]}
+                                                 for i, t in enumerate(chapters)])
+        return self.report(task, artifacts={"illustrations": str(p)},
+                           metrics={"chapters": len(chapters), "images": sum(1 for x in imgs if x), "errors": missing[:3]})
 
 
 @register
@@ -189,6 +244,22 @@ class EditorAgent(Agent):
         srt = S.write_srt(sub_cues, ctx.out / f"{proj.name}.vi.srt")
         wm = watermark_filter(proj.brand.watermark_text, proj.brand.watermark_opacity, v.height)
         files = R.pool([str(proj.p(g)) for g in sc.visual_pool])
+        imgs = ctx.state.get("images") or []
+        if imgs and all(imgs):
+            id2c = {c.line_id: c.start for c in cues}
+            starts = [id2c.get(i, 0.0) for i, _ in ctx.state["marks"]] + [total + 2]
+            segs = []
+            for ci, img in enumerate(imgs):
+                dur = max(1.0, starts[ci + 1] - (starts[ci] if ci else 0.0))
+                kb = [R.kenburns_clip(img, v, ctx.cache, sc.change_every, wm, seed=k) for k in range(2)]
+                segs.append(R.loop_to_length(kb, dur, ctx.out / f"_ch{ci:03d}.mp4", seed=ci))
+            bg = R.concat(segs, ctx.out / "bg.mp4")
+            final = R.mux(bg, mixed, ctx.out / f"{proj.name}.mp4", srt if proj.subs.srt else None)
+            id2 = {c.line_id: c.start for c in cues}
+            ctx.state["chapter_marks"] = [(id2.get(i, 0.0), t) for i, t in ctx.state["marks"]]
+            ctx.state["sub_cues"] = sub_cues
+            return self.report(task, artifacts={"video": str(final), "srt": str(srt), "audio": str(mixed)},
+                               metrics={"minutes": round(total / 60, 2), "audio_seconds": round(total, 2), "visual": "chapter_images"})
         if sc.visual_mode == "loop" and files:
             clips = [R.normalize(f, v, ctx.cache, wm) for f in files]
         elif sc.visual_mode == "kenburns" and files:

@@ -33,8 +33,17 @@ def story_plan(proj) -> list[Task]:
              inputs={"asr": True, "asr_sample": 0.1},
              criteria=[C("bad_ratio", "Tỉ lệ câu lỗi ≤ 2% (đọc lại các câu lỗi)", rework="voice",
                          check=lambda r, c: r.metrics["bad_ratio"] <= 0.02)]),
-        Task("music", "music", "Chuẩn bị nhạc nền", depends_on=["voice_qc"]),
-        Task("edit", "editor", "Dựng video hoàn chỉnh", depends_on=["music"], max_attempts=3),
+        Task("music", "music", "Chuẩn bị nhạc nền", depends_on=["voice_qc"],
+             criteria=[C("has_music", "Có nhạc nền đủ độ dài (khi bật nhạc)", check=lambda r, c: r.metrics["has_music"] or not r.metrics["required"])]),
+    ]
+    edit_deps = ["music"]
+    if proj.story.image_engine != "none":
+        t.append(Task("illustrate", "illustrator", "Vẽ ảnh minh hoạ cho từng chương", depends_on=["voice_qc"],
+                      criteria=[C("all_images", "Mỗi chương có 1 ảnh", check=lambda r, c: r.metrics["images"] == r.metrics["chapters"]),
+                                C("fit", "Prompt khớp nội dung chương, không chữ/logo/người nổi tiếng", judge="reviewer")]))
+        edit_deps.append("illustrate")
+    t += [
+        Task("edit", "editor", "Dựng video hoàn chỉnh", depends_on=edit_deps, max_attempts=3),
         Task("video_qc", "video_qc", "Kiểm tra bản xuất", depends_on=["edit"], max_attempts=4, inputs={"from": "edit"},
              criteria=[C("loudness", "Âm lượng tích hợp trong -16 ± 1.5 LUFS", rework="edit",
                          check=lambda r, c: r.metrics["loud_I"] is not None and abs(r.metrics["loud_I"] + 16) <= 1.5),

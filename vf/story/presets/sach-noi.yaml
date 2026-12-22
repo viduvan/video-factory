@@ -1,5 +1,5 @@
 tts: {narrator: {style: "Giọng đọc sách rõ ràng, chuyên nghiệp", speed: 1.0}}
 audio: {pause_sentence: 0.3, pause_paragraph: 0.8, pause_chapter: 2.0}
-music: {gain_db: -20, duck_db: -12}
+music: {mood: calm, gain_db: -20, duck_db: -12}
 story: {visual_mode: color}
 subs: {burn: false}

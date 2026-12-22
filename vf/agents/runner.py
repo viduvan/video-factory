@@ -28,6 +28,7 @@ def file_gate(out: Path, auto: bool = False):
         appr = json.loads(appr_p.read_text(encoding="utf-8")) if appr_p.exists() else {}
         a = appr.get(task.id)
         if a and a.get("hash") == h:
+            pend_p.unlink(missing_ok=True)
             return bool(a["ok"]), a.get("note", "")
         pend_p.write_text(json.dumps({"task": task.id, "hash": h, "check": [c.desc for c in crits],
                                       "artifacts": rep.artifacts, "metrics": rep.metrics}, ensure_ascii=False, indent=2),

@@ -1,1 +1,1 @@
-from . import dummy, gemini, edge, vieneu  # noqa: F401
+from . import dummy, gemini, edge, vieneu, inbox  # noqa: F401

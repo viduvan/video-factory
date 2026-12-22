@@ -1,0 +1,10 @@
+/* Lịch sử – tư liệu giấy cũ: nền giấy dó/ố vàng, mực nâu đen, triện son đỏ, chữ serif. Nhiễu phim + viền tối nhẹ. */
+:root{--bg1:#f1e6cc;--bg2:#e7d7b3;--bg3:#d6bf92;--accent:#a3271f;--accent2:#1f3b5c;--text:#2b2118;--muted:#6a5640;
+--card:#f7efdc;--cardb:rgba(43,33,24,.32);--head:'VF Lora',Lora,Georgia,serif;--body:'VF Sans','Source Sans 3',Arial,sans-serif;
+--sea:#c9d3c6;--land:#f0e3c4;--sheet:#f8f0dd;--ink:#1f3b5c;--capbg:rgba(33,24,15,.80);--capfg:#f7efdc;--capkw:#f0c35a;--fx:archive}
+.card{box-shadow:0 1px 0 rgba(255,255,255,.6) inset,0 12px 26px rgba(43,33,24,.22)!important;border-radius:10px!important}
+.kicker{font-family:var(--body);letter-spacing:.34em}
+.h2,.big{font-weight:700}
+svg.ic{stroke:var(--accent)!important;stroke-width:1.5!important}
+.line{background:var(--accent)!important;height:4px}
+#hdr{color:var(--accent)!important}

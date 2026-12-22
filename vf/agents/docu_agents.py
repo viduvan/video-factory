@@ -98,7 +98,7 @@ class ClipAgent(Agent):
         prompts = export_prompts(sc, ctx.out / "veo_prompts.txt")
         cdir = ctx.proj.p(ctx.proj.docu.clips_dir)
         missing = [s.id for s in sc.scenes if not (Path(s.clip) if s.clip else cdir / f"{s.id}.mp4").exists()]
-        return self.report(task, ok=not missing, artifacts={"prompts": str(prompts)},
+        return self.report(task, wait=bool(missing), artifacts={"prompts": str(prompts)},
                            notes=f"thiếu clip: {missing}" if missing else "",
                            metrics={"scenes": len(sc.scenes), "missing": len(missing), "missing_ids": missing})
 
@@ -110,7 +110,13 @@ class DocuEditorAgent(Agent):
 
     def run(self, task, ctx):
         from ..docu.pipeline import run_docu
-        res = run_docu(ctx.proj)
+        from ..core.tts import InboxPending
+        try:
+            res = run_docu(ctx.proj)
+        except InboxPending as e:
+            return self.report(task, wait=True, artifacts={"requests": e.manifest},
+                               notes=f"{len(e.missing)} câu chờ giọng từ AI Studio (xem {e.manifest})",
+                               metrics={"missing": len(e.missing), "missing_ids": e.missing[:50]})
         tl = json.loads((ctx.out / "timeline.json").read_text())
         return self.report(task, artifacts={"video": res.get("vi") or res["nosub"], **res},
                            metrics={"audio_seconds": round(tl["total"], 2), "scenes": len(tl["starts"])})

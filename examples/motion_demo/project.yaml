@@ -1,0 +1,9 @@
+name: epu_qtks
+type: motion
+motion: {script: motion.json, style: edu-navy, fps: 30}
+tts:
+  # chuỗi dự phòng: thử Gemini API (key miễn phí từ AI Studio) → VieNeu local.
+  # "aistudio" = giọng do Claude/bạn tạo trên trang AI Studio rồi thả vào tts_inbox/<id>.wav
+  narrator: {provider: dummy, voice: Riko, style: "Người dẫn video giới thiệu ngành, giọng Bắc chuẩn Hà Nội, truyền cảm"}
+music: {generator: pool, pool: []}
+publish: {title: "Ngành Quản trị Khách sạn – Trường Đại học Điện lực"}

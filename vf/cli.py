@@ -19,6 +19,8 @@ def run(project: Path = typer.Argument(..., help="path/to/project.yaml"),
     stages = set(only.split(",")) if only else None
     if proj.type == "story":
         from .story.pipeline import run as go
+    elif proj.type == "motion":
+        from .motion.pipeline import run_motion as go
     else:
         from .docu.pipeline import run_docu as go
     typer.echo(json.dumps(go(proj, stages), ensure_ascii=False, indent=2))
@@ -41,6 +43,8 @@ def info():
     typer.echo(f"TTS providers : {available()}")
     typer.echo(f"Clip providers: {sorted(clips._REG)}")
     typer.echo(f"Story presets : {list_presets()}")
+    from .motion import list_styles
+    typer.echo("Motion styles : " + ", ".join(list_styles()))
 
 
 agents_app = typer.Typer(help="Multi-agent mode: orchestrator + specialised agents")
@@ -79,6 +83,98 @@ def agents_approve(project: Path, note: str = ""):
 def agents_reject(project: Path, note: str = typer.Option(..., help="what must be fixed")):
     from .agents.runner import decide
     typer.echo(f"rejected: {decide(project, False, note)}")
+
+
+review_app = typer.Typer(help="Evidence packs for Claude Code / human review")
+app.add_typer(review_app, name="review")
+
+
+@review_app.command("pack")
+def review_pack(project: Path, every: float = typer.Option(None, help="seconds between frames (story)"),
+                asr: bool = typer.Option(True, help="transcribe main video with faster-whisper if installed")):
+    """Write out/review/ (REVIEW.md, review.json, contact sheets, texts)."""
+    require()
+    from .review import pack
+    rv = pack(project, every, asr)
+    typer.echo(f"review pack: {rv}/REVIEW.md")
+
+
+@review_app.command("status")
+def review_status(project: Path):
+    """Task states + pending approval in one JSON."""
+    proj = config.load(project); out = proj.p(proj.out_dir)
+    st = json.loads((out / "run_state.json").read_text(encoding="utf-8")) if (out / "run_state.json").exists() else {}
+    pend = json.loads((out / "pending_approval.json").read_text(encoding="utf-8")) if (out / "pending_approval.json").exists() else None
+    typer.echo(json.dumps({"tasks": st.get("tasks", {}), "pending": pend}, ensure_ascii=False, indent=2))
+
+
+motion_app = typer.Typer(help="Motion-graphics videos (engine behind /gen-video)")
+app.add_typer(motion_app, name="motion")
+
+
+@motion_app.command("styles")
+def motion_styles():
+    """List style templates and when to use them."""
+    from .motion import list_styles
+    for k, v in list_styles().items():
+        typer.echo(f"{k:15s} {v}")
+
+
+@motion_app.command("new")
+def motion_new(dest: Path, style: str = "", title: str = "Video mới", template: str = "general"):
+    """Scaffold a motion project. --template general|history (history = bộ cảnh lịch sử, captions + sfx)."""
+    import re, shutil
+    src = Path(__file__).resolve().parent.parent / "examples" / {"general": "motion_demo", "history": "history_demo"}[template]
+    style = style or ("history-archive" if template == "history" else "edu-navy")
+    shutil.copytree(src, dest, ignore=shutil.ignore_patterns("out", ".vfcache", "tts_inbox"))
+    y = (dest / "project.yaml").read_text(encoding="utf-8")
+    y = re.sub(r"style: [a-z-]+", f"style: {style}", y, count=1)
+    y = re.sub(r"^name: .*$", f"name: {dest.name}", y, count=1, flags=re.M)
+    (dest / "project.yaml").write_text(y, encoding="utf-8")
+    m = (dest / "motion.json").read_text(encoding="utf-8")
+    (dest / "motion.json").write_text(re.sub(r'\n  "style": "[a-z-]+",', "", m), encoding="utf-8")
+    typer.echo(f"created {dest} (template={template}, style={style}) – sửa motion.json rồi: vf motion stills {dest}/project.yaml")
+
+
+@motion_app.command("stills")
+def motion_stills(project: Path):
+    """Fast preview: one still per scene (near the end of its narration) → out/stills/*.jpg."""
+    require()
+    from .motion.pipeline import run_motion
+    r = run_motion(config.load(project), {"stills"})
+    typer.echo(json.dumps(r, ensure_ascii=False, indent=2))
+
+
+tts_app = typer.Typer(help="Voice helpers (AI Studio / inbox workflow)")
+app.add_typer(tts_app, name="tts")
+
+
+@tts_app.command("requests")
+def tts_requests(project: Path):
+    """List lines still waiting for externally made audio (AI Studio web / by hand)."""
+    proj = config.load(project); d = proj.p("tts_inbox"); man = d / "_requests.jsonl"
+    if not man.exists():
+        typer.echo("không có yêu cầu nào"); return
+    rows = [json.loads(l) for l in man.read_text(encoding="utf-8").splitlines() if l.strip()]
+    todo = [r for r in rows if not any((d / f"{r['id']}{e}").exists() for e in (".wav", ".mp3", ".m4a", ".ogg", ".flac"))]
+    typer.echo(json.dumps({"inbox": str(d), "total": len(rows), "todo": todo}, ensure_ascii=False, indent=2))
+
+
+@tts_app.command("import")
+def tts_import(project: Path, src: Path, prefix: str = typer.Option("", help="strip this prefix from file names")):
+    """Copy audio files named <line_id>.<ext> (optionally with a prefix, e.g. 'QTKS_') from SRC into tts_inbox/."""
+    import shutil
+    proj = config.load(project); d = proj.p("tts_inbox"); d.mkdir(parents=True, exist_ok=True)
+    man = d / "_requests.jsonl"
+    want = {json.loads(l)["id"] for l in man.read_text(encoding="utf-8").splitlines() if l.strip()} if man.exists() else None
+    n = 0
+    for f in sorted(src.iterdir()):
+        if f.suffix.lower() not in (".wav", ".mp3", ".m4a", ".ogg", ".flac"):
+            continue
+        lid = f.stem[len(prefix):] if prefix and f.stem.startswith(prefix) else f.stem
+        if want is None or lid in want:
+            shutil.copy(f, d / f"{lid}{f.suffix.lower()}"); n += 1
+    typer.echo(f"imported {n} file(s) → {d}")
 
 
 if __name__ == "__main__":
