@@ -303,6 +303,19 @@ class VideoQCAgent(Agent):
         return self.report(task, artifacts={"video": video}, metrics=m)
 
 
+def trim_tags(tags: list, max_n: int = 18, max_chars: int = 450) -> list[str]:
+    """First distinct tags within both limits: the LLM is told them but does not count reliably."""
+    out, seen, used = [], set(), 0
+    for t in tags:
+        t = t.strip() if isinstance(t, str) else ""
+        if not t or t.lower() in seen or used + len(t) + 1 > max_chars:
+            continue
+        out.append(t); seen.add(t.lower()); used += len(t) + 1
+        if len(out) == max_n:
+            break
+    return out
+
+
 @register
 class PublisherAgent(Agent):
     name = "publisher"
@@ -317,15 +330,18 @@ class PublisherAgent(Agent):
         if ctx.llm is not None and task.inputs.get("llm", True):
             sample = " ".join(l.text for l in ctx.state.get("lines", [])[:12])[:2500]
             fb = ("\nYÊU CẦU SỬA: " + task.feedback[-1]) if task.feedback else ""
-            res = ctx.llm.chat_json(self.SYS, f"Tên dự án: {ctx.proj.name}\nTiêu đề gợi ý: {pub.title}\n"
+            res = ctx.llm.chat_json(self.SYS, f"Tiêu đề gợi ý: {pub.title}\n"
                                               f"Các chương: {ctx.state.get('chapters')}\nTrích đoạn: {sample}{fb}")
             pub.title = res.get("title") or pub.title
             pub.description_header = res.get("description") or pub.description_header
-            pub.tags = res.get("tags") or pub.tags
+            pub.tags = trim_tags(res.get("tags") or []) or pub.tags
             pub.hashtags = res.get("hashtags") or pub.hashtags
         p = P.write_metadata(pub, ctx.state.get("chapter_marks", []), ctx.out,
                              "Giọng đọc được tạo bằng AI (VieNeu-TTS).")
         meta = json.loads(p.read_text(encoding="utf-8"))
-        return self.report(task, artifacts={"metadata": str(p)},
+        artifacts, text = {"metadata": str(p)}, ctx.out / "lines.jsonl"
+        if text.exists():
+            artifacts["story_text"] = str(text)         # evidence for the "honest" criterion
+        return self.report(task, artifacts=artifacts,
                            metrics={"title_len": len(meta["title"]), "tags_len": sum(len(t) + 1 for t in meta["tags"]),
                                     "chapters": len(meta["chapters"])})
