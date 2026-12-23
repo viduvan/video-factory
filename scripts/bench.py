@@ -66,14 +66,13 @@ def b_music():
 
 
 def b_asr():
-    from vf.core.asr import load_whisper
+    from vf.core.asr import load_whisper, similarity
     src = OUT / "tts.wav"
     if not src.exists():
         return {"skip": "run tts first"}
     m = load_whisper()
     t = time.time(); segs, _ = m.transcribe(str(src), language="vi"); txt = " ".join(s.text for s in segs)
-    import difflib
-    return {"seconds": round(time.time() - t, 2), "similarity": round(difflib.SequenceMatcher(None, TEXT.lower(), txt.lower()).ratio(), 3)}
+    return {"seconds": round(time.time() - t, 2), "similarity": round(similarity(TEXT, txt), 3)}
 
 
 TESTS = {"tts": b_tts, "llm": b_llm, "img": b_img, "music": b_music, "asr": b_asr}

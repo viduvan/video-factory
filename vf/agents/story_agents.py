@@ -128,16 +128,16 @@ class VoiceQCAgent(Agent):
         except ImportError:
             return {}
         from ..core import gpu
-        from ..core.asr import load_whisper
-        import difflib, random
+        from ..core.asr import load_whisper, similarity
+        import random
         picks = random.Random(0).sample(rendered, max(1, int(len(rendered) * sample)))
         out = {}
         with gpu.slot("whisper"):
             m = load_whisper()
             for r in picks:
                 segs, _ = m.transcribe(str(r.wav), language="vi")
-                hyp = " ".join(s.text for s in segs).lower()
-                out[r.line.id] = difflib.SequenceMatcher(None, r.line.text.lower(), hyp).ratio()
+                hyp = " ".join(s.text for s in segs)
+                out[r.line.id] = similarity(r.line.text, hyp)
         return out
 
     def run(self, task, ctx):

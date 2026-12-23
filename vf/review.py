@@ -1,7 +1,7 @@
 """`vf review pack`: turn a finished/paused run into evidence Claude Code can read
 (contact sheets, per-scene frames, loudness/silence numbers, ASR-vs-script diff, texts, metadata)."""
 from __future__ import annotations
-import difflib, json, re, shutil, subprocess
+import json, re, shutil, subprocess
 from pathlib import Path
 from . import config
 from .core.ffmpeg import duration, run
@@ -49,14 +49,14 @@ def _sheet(frames: list[Path], out: Path, cols=4, labels: list[str] | None = Non
 
 def _asr(video: Path, ref: str) -> dict:
     try:
-        from .core.asr import load_whisper
+        from .core.asr import load_whisper, similarity
         m = load_whisper()
         segs, _ = m.transcribe(str(video), language="vi")
         segs = [(round(s.start, 1), s.text.strip()) for s in segs]
     except Exception as e:
         return {"skipped": f"{type(e).__name__}: {e}"[:200]}
     hyp = " ".join(t for _, t in segs)
-    sim = difflib.SequenceMatcher(None, ref.lower(), hyp.lower()).ratio() if ref else None
+    sim = similarity(ref, hyp) if ref else None
     return {"similarity": round(sim, 3) if sim is not None else None, "segments": segs}
 
 
