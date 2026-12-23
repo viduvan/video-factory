@@ -27,7 +27,10 @@ class Reviewer(Agent):
                 material.append(f"### {k} ({p.name})\n{p.read_text(encoding='utf-8')[: self.max_chars]}")
         material.append("### metrics\n" + json.dumps(report.metrics, ensure_ascii=False)[:2000])
         user = ("TIÊU CHÍ:\n" + "\n".join(f"- {c.id}: {c.desc}" for c in criteria)
-                + "\n\nNỘI DUNG CẦN CHẤM:\n" + "\n\n".join(material))
+                + "\n\nNỘI DUNG CẦN CHẤM:\n" + "\n\n".join(material)
+                + f"\n\nTrả về đúng {len(criteria)} kết quả, mỗi tiêu chí MỘT kết quả chung cho toàn bộ nội dung (không tách theo "
+                  "chương hay mục; có một mục không đạt thì cả tiêu chí không đạt). Giữ nguyên id theo mẫu:\n"
+                + '{"results":[' + ",".join(f'{{"id":"{c.id}","passed":true|false,"reason":"...","fix":"..."}}' for c in criteria) + "]}")
         if ctx.llm is None:
             return {c.id: {"passed": True, "reason": "no LLM configured – skipped", "judge": "reviewer"} for c in criteria}
         res = ctx.llm.chat_json(SYS, user)
@@ -35,6 +38,6 @@ class Reviewer(Agent):
         by_id = {r.get("id"): r for r in res.get("results", [])}
         for c in criteria:
             r = by_id.get(c.id, {"passed": False, "reason": "reviewer gave no verdict"})
-            out[c.id] = {"passed": bool(r.get("passed")), "reason": f"{r.get('reason','')} | sửa: {r.get('fix','')}".strip(" |"),
+            out[c.id] = {"passed": r.get("passed") is True, "reason": f"{r.get('reason','')} | sửa: {r.get('fix','')}".strip(" |"),
                          "judge": "reviewer"}
         return out
