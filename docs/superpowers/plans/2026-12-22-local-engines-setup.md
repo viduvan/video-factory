@@ -2,9 +2,9 @@
 
 > **Dành cho agent tiếp nhận:** dùng `superpowers:executing-plans`, làm tiếp từ ô `- [ ]` đầu tiên. Trả lời bằng tiếng Việt.
 
-**Trạng thái:** việc 1–4 đã xong ngày 22/12/2026, code **chưa commit**. Đang chờ người dùng: việc 5, 6, 7.
+**Trạng thái:** HOÀN THÀNH ngày 23/12/2026. Đã gộp vào `main` (`34abbc3`, `ba610e6`), chưa push.
 
-**Mục tiêu:** cài đủ engine local, dùng lại model đã có, xác nhận từng engine nạp được. **Chưa** chạy `scripts/bench.py` cho đến khi người dùng yêu cầu.
+**Mục tiêu:** cài đủ engine local, dùng lại model đã có, xác nhận từng engine nạp được. Benchmark đã chạy ngày 23/12/2026 theo yêu cầu người dùng.
 
 **Máy:** RTX A5000 Laptop 16 GB, driver 580; RAM 30 GB, không swap; Ubuntu 22.04; FFmpeg 4.4.2.
 
@@ -17,7 +17,7 @@
 - [x] Conda env `video-factory`: Python 3.12.16, torch 2.8.0+cu128 (CUDA nhận GPU), transformers 4.57.6, diffusers 0.37.1, vieneu 3.9.0, faster-whisper 1.2.1, stable-audio-3 0.1.0, Playwright Chromium.
 - [x] Model trong `~/.cache/huggingface`: FLUX.2-klein-4B (7,7G) + GGUF Q8 (4,1G), faster-whisper large-v3-turbo (1,6G), Stable Audio 3 Small-Music (3,3G). Token HF đang dùng: `video-factory` (đã có quyền Stable Audio 3).
 - [x] Qwen3-14B có trong `/usr/share/ollama/.ollama/models`; Ollama đã chạy thử, nhận GPU và thấy model.
-- [x] Code (**chưa commit**): engine `stableaudio`, `flux2klein` trong `vf/core/gen.py`; tên engine trong `vf/config.py`, `vf/agents/story_agents.py`, `vf/motion/pipeline.py`; `scripts/bench.py` (engine mới, RAM đỉnh); `scripts/setup_local.sh` (một conda env); `README.md`; `examples/history_demo/project.yaml`; `tests/test_gen_engines.py`.
+- [x] Code (commit `34abbc3`): engine `stableaudio`, `flux2klein` trong `vf/core/gen.py`; tên engine trong `vf/config.py`, `vf/agents/story_agents.py`, `vf/motion/pipeline.py`; `scripts/bench.py` (engine mới, RAM đỉnh); `scripts/setup_local.sh` (một conda env); `README.md`; `examples/history_demo/project.yaml`; `tests/test_gen_engines.py`.
 - [x] Import mọi thư viện OK; `vf --help` OK.
 - [x] Chạy `pytest` lần đầu: **24 đạt, 6 trượt**.
 
@@ -50,11 +50,23 @@
   | Qwen3-14B | 86 s | 10,2 GB |
 
   ASR từng hỏng vì hai lỗi: PyAV 19 (ghim `av<18`) và thiếu `libcublas` (nạp torch trước, xem `vf/core/asr.py`).
-- [ ] **5. Người dùng nghe lại giọng** VieNeu, xác nhận giọng Bắc.
-- [ ] **6. Chạy `python scripts/bench.py`**: chỉ khi người dùng yêu cầu.
-- [ ] **7. Dọn dẹp, cần hỏi người dùng trước:** `~/ai` (mã nguồn stable-audio-3 và log cài đặt), cache `~/.cache/uv` (~10 GB, có thể chứa dữ liệu dự án khác).
+- [x] **5. Người dùng nghe lại giọng** VieNeu: đã xác nhận giọng Bắc (23/12/2026).
+- [x] **6. Chạy `python scripts/bench.py`** (23/12/2026, cắm sạc, tổng 2 phút 3 giây). VRAM/RAM là đỉnh của toàn máy:
+
+  | Engine | Thời gian | RTF | VRAM đỉnh (MB) | RAM đỉnh (MB) |
+  |---|---|---|---|---|
+  | VieNeu (12,08 s giọng) | 1,67 s | 0,138 | 1187 | 10949 |
+  | Qwen3-14B | 1,83 s | – | 11320 | 11745 |
+  | FLUX.2-klein (1344×768) | 9,02 s | – | 5487 | 18851 |
+  | Stable Audio 3 (30 s nhạc) | 19,73 s | 0,658 | 3576 | 18843 |
+  | Whisper large-v3-turbo | 0,71 s | – | 1953 | 14182 |
+
+  - Similarity ban đầu là 0,645 do lỗi cách tính (`difflib` autojunk); đã sửa ở `ba610e6`, cùng file giọng đạt 0,994.
+  - Cần nghe lại: Whisper nhận "gánh nước" thành "đánh nước" trong `bench_out/tts.wav`.
+  - Ảnh mẫu có vết nhỏ giống chữ trên mạn thuyền bên trái.
+- [x] **7. Dọn dẹp:** đã xóa `~/ai` và `~/.cache/uv` theo quyết định của người dùng; env vẫn chạy tốt sau khi xóa.
 
 ## Rủi ro
 - `stable-audio-3` khai báo transformers>=5.8, huggingface-hub>=1.7.1, torch 2.7.1; env dùng 4.57.6 / 0.36.2 / 2.8.0 (cài bằng `--no-deps`). Đã tạo được mẫu 10 giây; chưa thử bản 120 giây. Nếu lỗi: tạo thêm conda env riêng cho nhạc rồi đặt `VF_STABLEAUDIO_BIN`; cần hỏi người dùng vì trái với yêu cầu một env.
-- `flux2klein` mới đo VRAM ở 512×512; chưa đo ở 1344×768 và chưa đo RAM.
+- RAM đỉnh khi tạo ảnh/nhạc khoảng 19/30 GB và máy không có swap: không nên chạy song song các engine nặng.
 - Nhạc Stable Audio 3 Small tối đa 120 giây/bản; giấy phép miễn phí khi doanh thu dưới 1 triệu USD/năm.
