@@ -13,16 +13,31 @@ from ..core.tts import Line, TTSService
 from . import bridge, timing as T
 
 log = get("vf.puppet")
+SPEAKER = re.compile(r"\s*([^\W\d_][^\W_ ]*(?: [^\W_ ]+){0,2}):\s+")
 MODERN = {"hoodie", "tshirt", "sweater"}
 
 
-def _paragraphs(proj: Project) -> list[list[str]]:
+def _script(proj: Project) -> tuple[list[list[str]], list[str]]:
+    """Sentences of each paragraph, and the voice role of every sentence.
+
+    "BÀ: ..." is read by tts.cast["bà"] and the prefix is not spoken; other paragraphs belong to the narrator.
+    """
     from engine.timing import sentences
-    rows = [sentences(l) for l in proj.p(proj.puppet.script).read_text(encoding="utf-8").splitlines()]
-    out = [r for r in rows if r]
-    if not out:
+    cast = {k.casefold(): k for k in proj.tts.cast}
+    paras, roles = [], []
+    for row in proj.p(proj.puppet.script).read_text(encoding="utf-8").splitlines():
+        role, m = "narrator", SPEAKER.match(row)
+        if m and m[1].isupper():                                # "Ghi chú: ..." is ordinary narration
+            role = cast.get(m[1].casefold())
+            if role is None:
+                raise ValueError(f"{proj.puppet.script}: người nói '{m[1]}' chưa có trong tts.cast")
+            row = row[m.end():]
+        sents = sentences(row)
+        if sents:
+            paras.append(sents); roles += [role] * len(sents)
+    if not paras:
         raise ValueError(f"{proj.puppet.script} không có câu nào để đọc")
-    return out
+    return paras, roles
 
 
 def _pauses(proj: Project, paras) -> list[float]:
@@ -65,7 +80,7 @@ def lint(story: dict, tl, sources_ok: bool) -> list[str]:
 
 def _draft(proj: Project) -> tuple[Path, dict]:
     """Project folder with estimated timing and a silent voice."""
-    paras = _paragraphs(proj); sents = [s for p in paras for s in p]
+    paras, _ = _script(proj); sents = [s for p in paras for s in p]
     spans, total = T.estimate(sents, _pauses(proj, paras))
     from engine.timing import norm
     d = _workdir(proj, "_draft")
@@ -159,9 +174,9 @@ def run_puppet(proj: Project, stages: set[str] | None = None) -> dict:
     from engine.timing import norm
     brand = (proj.brand.watermark_text, proj.brand.watermark_opacity); vn.set_brand(*brand)
 
-    paras = _paragraphs(proj); sents = [s for p in paras for s in p]
+    paras, roles = _script(proj); sents = [s for p in paras for s in p]
     warn = check(proj)["warnings"]                              # stops on bad story.json before any GPU work
-    lines = [Line(f"p{i:03d}", normalize_vi(s), "narrator", p) for i, (s, p) in enumerate(zip(sents, _pauses(proj, paras)))]
+    lines = [Line(f"p{i:03d}", normalize_vi(s), r, p) for i, (s, r, p) in enumerate(zip(sents, roles, _pauses(proj, paras)))]
     rendered = TTSService(proj.tts, cache, inbox=proj.p("tts_inbox")).render_all(lines)
     d = _workdir(proj, "_puppet"); voice = d / "voice.wav"
     cues = A.assemble(rendered, voice, lead_in=0.4, tail=0.6)

@@ -11,7 +11,8 @@ from engine.kit import (C, H, INK, KALAM, LW, MARKER, OS, W, circ, ease, fit_siz
 
 OUTFITS = {  # colour, trousers, long robe?
     "ao_the": ("#23252F", "#EFEAE0", True), "ao_dai": ("#7A3B52", "#EFEAE0", True), "ao_nau": ("#7A5236", "#2F2A28", False),
-    "quan_phap": ("#D9CDAE", "#D9CDAE", False)}
+    "quan_phap": ("#D9CDAE", "#D9CDAE", False),
+    "ao_phong": ("#4FA05A", "#34466B", False), "so_mi": ("#2F5D8A", "#3A3A46", False)}      # present-day clothes
 HATS = {"khan_xep": "#1D1F2B", "non_la": "#E8D7A2", "mu_coi": "#EFE6CE", "khan_mo_qua": "#1D1B22"}
 BASE_OUTFITS, BASE_HATS = {"suit", "hoodie", "tshirt", "dress", "sweater"}, {"fedora", "cap", "none"}
 _brand: list[str] = []
@@ -40,7 +41,7 @@ def make_look(d):
 
 def draw_char(c, x, y, s, spec, **kw):
     outfit, hat = spec.get("outfit"), spec.get("hat")
-    if outfit not in OUTFITS and hat not in HATS:
+    if outfit not in OUTFITS and hat not in HATS and not spec.get("gia"):
         return _draw_char(c, x, y, s, spec, **kw)
     lw = max(5.2, 4.0 / s); bob, sq = kw.get("bob", 0.0), kw.get("squash", 0.0)
     legs = kw.get("legs") or ((-24, 0, 0), (24, 0, 0)); face, light = kw.get("face", 0.0), kw.get("light", -1)
@@ -52,8 +53,12 @@ def draw_char(c, x, y, s, spec, **kw):
     c.save(); c.translate(x, y); c.scale(s, s); c.translate(0, -bob); c.scale(1 + sq * .6, 1 - sq)
     if outfit in OUTFITS:
         _front(c, spec, lw); _sleeves(c, spec, kw.get("arms", ("down", "down")), lw)
+    c.translate(0, kit.HEAD_CY); c.rotate(kw.get("tilt", 0.0))
+    if spec.get("gia"):                                 # elderly: age lines
+        from .mamcom import wrinkles
+        wrinkles(c, face, lw)
     if hat in HATS:
-        c.translate(0, kit.HEAD_CY); c.rotate(kw.get("tilt", 0.0)); _hat(c, hat, spec["hat_col"], face, lw)
+        _hat(c, hat, spec["hat_col"], face, lw)
     c.restore()
 
 
@@ -87,13 +92,21 @@ def _front(c, spec, lw):
         line(c, 0, top + 40, 0, bot, lw * .7)
         for by in (top + 70, top + 110, top + 150): line(c, -9, by, 9, by, lw * .6)
         rect(c, -62, bot - 62, -20, bot - 26, spec["suit"], lw * .55)
+    elif o == "so_mi":
+        line(c, 0, top + 40, 0, bot, lw * .6)
+        for by in (top + 76, top + 116, top + 156): c.drawCircle(0, by, 5, fp("#F4EFE2"))
+        rect(c, 24, top + 78, 60, top + 116, spec["suit"], lw * .5)
+    elif o == "ao_phong":
+        nk = skia.Path(); nk.addArc(skia.Rect(-36, top - 26, 36, top + 38), 20, 140); c.drawPath(nk, ink(lw * .7))
     else:
         line(c, 0, top + 40, 0, bot, lw * .6); c.drawRect(skia.Rect(-90, bot - 54, 90, bot - 34), fp("#5A3B22"))
         line(c, -90, bot - 54, 90, bot - 54, lw * .5); line(c, -90, bot - 34, 90, bot - 34, lw * .5); rect(c, -14, bot - 58, 14, bot - 30, "#D9B25A", lw * .5)
         for by in (top + 60, top + 92, top + 124): c.drawCircle(12, by, 5.5, fp("#D9B25A"))
         for m in (-1, 1): rect(c, m * 42 - 17, top + 82, m * 42 + 17, top + 114, spec["suit"], lw * .5)
     c.restore()
-    if not spec.get("beard"):
+    if o == "so_mi":
+        for m in (-1, 1): poly(c, [(0, top + 46), (m * 42, top + 14), (m * 38, top + 58)], shade(spec["suit"], 1.25), lw * .6)
+    elif o != "ao_phong" and not spec.get("beard"):
         rect(c, -30, top + 24, 30, top + 44, shade(spec["suit"], 1.18) if o != "ao_nau" else spec["suit_d"], lw * .7, r=8)
 
 
@@ -429,12 +442,13 @@ def _hash(tl, i, whips):
     return hashlib.md5(raw.encode()).hexdigest()[:12]
 
 
-_SELF = hashlib.md5(Path(__file__).read_bytes()).hexdigest()
+_SELF = hashlib.md5(b"".join(Path(__file__).with_name(n).read_bytes() for n in ("vn.py", "mamcom.py", "sodo.py"))).hexdigest()
 _make_look, _draw_char, _draw_frame, _seg_hash = kit.make_look, kit.draw_char, R.draw_frame, R.seg_hash
 
 
 def register():
     for m in (kit, SH, R): m.make_look, m.draw_char = make_look, draw_char
-    S.SETS.update(VN_SETS); SH.KINDS.update(map=RealMap, crowd=PeriodCrowd)
+    from . import mamcom, sodo
+    S.SETS.update(VN_SETS); S.SETS.update(mamcom.SETS); S.SETS.update(sodo.SETS); SH.KINDS.update(sodo.KINDS, map=RealMap, crowd=PeriodCrowd, mamcom=mamcom.MamCom, ruabat=mamcom.RuaBat)
     fx.MARKER = KALAM                                   # the brush font is hard to read on Vietnamese stamps
     R.draw_frame, R.seg_hash = _watermarked, _hash

@@ -28,10 +28,11 @@ class InboxTTS(TTSProvider):
         for ext in EXTS:
             f = d / f"{req.line_id}{ext}"
             if f.exists() and f.stat().st_size > 2000:
-                shutil.copy(f, out_wav.with_suffix(ext))
-                if ext != ".wav":
+                if ext == ".wav" and req.speed == 1.0:
+                    shutil.copy(f, out_wav)
+                else:
                     from ...ffmpeg import run
-                    run(["-i", out_wav.with_suffix(ext), out_wav]); out_wav.with_suffix(ext).unlink()
+                    run(["-i", f] + (["-af", f"atempo={req.speed}"] if req.speed != 1.0 else []) + [out_wav])
                 return
         with _lock:
             man = d / "_requests.jsonl"
