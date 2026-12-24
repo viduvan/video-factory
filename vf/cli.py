@@ -21,6 +21,8 @@ def run(project: Path = typer.Argument(..., help="path/to/project.yaml"),
         from .story.pipeline import run as go
     elif proj.type == "motion":
         from .motion.pipeline import run_motion as go
+    elif proj.type == "puppet":
+        from .puppet.pipeline import run_puppet as go
     else:
         from .docu.pipeline import run_docu as go
     typer.echo(json.dumps(go(proj, stages), ensure_ascii=False, indent=2))
@@ -106,6 +108,33 @@ def review_status(project: Path):
     st = json.loads((out / "run_state.json").read_text(encoding="utf-8")) if (out / "run_state.json").exists() else {}
     pend = json.loads((out / "pending_approval.json").read_text(encoding="utf-8")) if (out / "pending_approval.json").exists() else None
     typer.echo(json.dumps({"tasks": st.get("tasks", {}), "pending": pend}, ensure_ascii=False, indent=2))
+
+
+puppet_app = typer.Typer(help="Phim hoạt hình nhân vật 2D (skill phim-su-2d)")
+app.add_typer(puppet_app, name="puppet")
+
+
+@puppet_app.command("new")
+def puppet_new(dest: Path):
+    """Tạo dự án mới từ mẫu examples/puppet_demo."""
+    src = Path(__file__).resolve().parent.parent / "examples" / "puppet_demo"
+    shutil.copytree(src, dest, ignore=shutil.ignore_patterns("out", ".vfcache"))
+    typer.echo(f"đã tạo {dest} – sửa sources.md, script.txt, story.json rồi: vf puppet check {dest}/project.yaml")
+
+
+@puppet_app.command("check")
+def puppet_check(project: Path):
+    """Đánh số câu, bảng cảnh và cảnh báo (chưa cần giọng đọc)."""
+    from .puppet.pipeline import check
+    r = check(config.load(project))
+    typer.echo("\n".join(r["table"] + [f"CẢNH BÁO: {w}" for w in r["warnings"]]))
+
+
+@puppet_app.command("stills")
+def puppet_stills(project: Path, fracs: str = typer.Option("0.5", help="vị trí trong cảnh, ví dụ 0.3,0.9")):
+    """Ảnh xem trước mọi cảnh, thời gian ước lượng (chưa cần giọng đọc)."""
+    from .puppet.pipeline import stills
+    typer.echo("\n".join(stills(config.load(project), [float(x) for x in fracs.split(",")])))
 
 
 motion_app = typer.Typer(help="Motion-graphics videos (engine behind /gen-video)")

@@ -4,3 +4,10 @@ __pycache__/
 out/
 .pytest_cache/
 .claude/settings.local.json
+# cài bằng scripts/install_animation_skills.sh
+.claude/skills/
+# giấy phép chưa rõ, không đưa lên repo
+third_party/2d-long-form/
+archive/
+bench_out/
+bench_report.json

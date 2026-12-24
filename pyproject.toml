@@ -10,6 +10,7 @@ gemini = ["google-genai"]
 edge = ["edge-tts"]
 qc = ["faster-whisper", "av<18"]          # faster-whisper 1.2.1 breaks with av 19 (metadata_errors removed)
 local = ["vieneu", "faster-whisper"]   # [Unverified] PyPI name of VieNeu – xem README của VieNeu-TTS
+puppet = ["skia-python", "scipy", "soundfile"]   # vf puppet; engine riêng ở third_party/2d-long-form/
 dev = ["pytest"]
 
 [project.scripts]

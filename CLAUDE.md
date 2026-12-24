@@ -12,9 +12,11 @@ làm phần việc nặng; bạn điều phối, chấm bản cuối và ra lệ
 | Duyệt / trả về | `vf agents approve <project.yaml> --note "…"` / `vf agents reject <project.yaml> --note "…"` |
 | Danh sách agent | `vf agents list` · test: `pytest -q` |
 | Video đồ hoạ chuyển động | `/gen-video "<chủ đề>" --style …` · `vf motion styles` · `vf motion stills <project>` · schema: `docs/MOTION_SCHEMA.md` |
+| Hoạt hình nhân vật 2D lịch sử | `/phim-su-2d "<chủ đề>"` · `vf puppet new/check/stills` · `vf run` |
+| Clip dọc 9:16 (Shorts) | `/vox` · `/stick-figure` · `/zach-d-films` · `/graph` · `/kurzgesagt` – đọc `third_party/claude-animation-skills/CHANNEL.md` trước |
 | Giọng từ AI Studio (thủ công/Claude) | `vf tts requests <project>` · `vf tts import <project> <thư mục>` |
 
-Cấu trúc: `vf/agents/teams.py` (kế hoạch + tiêu chí), `vf/agents/*_agents.py` (agent), `vf/core/*` (TTS, audio, video, gen), `vf/review.py`.
+Cấu trúc: `vf/agents/teams.py` (kế hoạch + tiêu chí), `vf/agents/*_agents.py` (agent), `vf/core/*` (TTS, audio, video, gen), `vf/puppet` (nhân vật 2D), `vf/review.py`. `third_party/`: mã bên ngoài · `archive/`: đồ cũ, không dùng · `projects/`: phim đang làm.
 
 ## Tiêu chuẩn của kênh (áp dụng khi chấm)
 1. **Chính xác:** phim lịch sử chỉ dùng dữ kiện có trong `factsheet.json`; mốc thời gian, tên riêng đúng; số liệu không nguồn → không đạt.

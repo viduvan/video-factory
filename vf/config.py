@@ -121,9 +121,19 @@ class MotionCfg(BaseModel):
     tail_last: float = 2.8
 
 
+class PuppetCfg(BaseModel):
+    """Hoạt hình nhân vật 2D (engine 2d-long-form + bộ Việt Nam trong vf/puppet)."""
+    script: str = "script.txt"         # one paragraph per line, "# " = chapter note (not read aloud)
+    story: str = "story.json"          # shots, see claude-config/skills/phim-su-2d
+    sources: str = "sources.md"
+    res: Literal[720, 1080] = 1080
+    jobs: int = 0                      # 0 = CPU cores - 2
+    mood: str = "calm"                 # built-in music when music.generator = pool and pool is empty
+
+
 class Project(BaseModel):
     name: str
-    type: Literal["story", "docu", "motion"]
+    type: Literal["story", "docu", "motion", "puppet"]
     out_dir: str = "out"
     cache_dir: str = ".vfcache"
     tts: TTSCfg = TTSCfg()
@@ -137,6 +147,7 @@ class Project(BaseModel):
     story: Optional[StoryCfg] = None
     docu: Optional[DocuCfg] = None
     motion: Optional[MotionCfg] = None
+    puppet: Optional[PuppetCfg] = None
 
     # resolved at load time
     root: Path = Field(default=Path("."), exclude=True)

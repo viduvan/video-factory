@@ -1,0 +1,339 @@
+{
+  "title": "Dong Kinh Nghia Thuc 1907",
+  "cast": {
+    "can": {
+      "skin": "fair",
+      "outfit": "ao_the",
+      "hat": "khan_xep",
+      "beard": true,
+      "hair_col": "#C9C9CC"
+    },
+    "nam": {
+      "skin": "tan",
+      "outfit": "ao_the",
+      "color": "#2E3550",
+      "hair": "short"
+    },
+    "nu": {
+      "skin": "fair",
+      "outfit": "ao_dai",
+      "color": "#7A3B52",
+      "hat": "khan_mo_qua"
+    },
+    "quan": {
+      "skin": "light",
+      "outfit": "quan_phap",
+      "hat": "mu_coi",
+      "moustache": true
+    },
+    "diengia": {
+      "skin": "tan",
+      "outfit": "ao_the",
+      "color": "#3A2F2A",
+      "hat": "khan_xep",
+      "glasses": true
+    }
+  },
+  "shots": [
+    {
+      "kind": "map",
+      "s": [
+        0
+      ],
+      "bounds": [
+        99,
+        7,
+        119,
+        24
+      ],
+      "places": [
+        {
+          "name": "HÀ NỘI",
+          "lon": 105.85,
+          "lat": 21.03,
+          "at": "Hà Nội"
+        }
+      ],
+      "tag": "THÁNG 3 · 1907"
+    },
+    {
+      "kind": "wide",
+      "s": [
+        1
+      ],
+      "set": "truong",
+      "sign": "ĐÔNG KINH NGHĨA THỤC",
+      "time": "day",
+      "whip": false,
+      "chars": [
+        {
+          "id": "nam",
+          "x": 460,
+          "enter": "left",
+          "emotion": "smile"
+        },
+        {
+          "id": "nu",
+          "x": 1500,
+          "enter": "right",
+          "emotion": "smile"
+        }
+      ],
+      "tag": "SỐ 4 HÀNG ĐÀO"
+    },
+    {
+      "kind": "wide",
+      "s": [
+        2,
+        3
+      ],
+      "set": "truong",
+      "sign": "ĐÔNG KINH NGHĨA THỤC",
+      "time": "day",
+      "chars": [
+        {
+          "id": "can",
+          "x": 1380,
+          "face": -0.4,
+          "emotion": "calm",
+          "beats": [
+            {
+              "at": "không",
+              "pose": "present_left",
+              "emotion": "smile"
+            }
+          ]
+        }
+      ],
+      "lower_third": {
+        "name": "LƯƠNG VĂN CAN",
+        "sub": "NGƯỜI ĐỨNG ĐẦU TRƯỜNG",
+        "at": "Lương"
+      },
+      "labels": [
+        {
+          "text": "KHÔNG HỌC PHÍ",
+          "at": "không thu",
+          "color": "cream",
+          "x": 560,
+          "y": 300,
+          "size": 100
+        }
+      ]
+    },
+    {
+      "kind": "title",
+      "text": "Bên trong lớp học",
+      "hold": 1.5
+    },
+    {
+      "kind": "wide",
+      "s": [
+        4
+      ],
+      "set": "lophoc",
+      "board": [
+        "Hai lớp"
+      ],
+      "time": "day",
+      "chars": [
+        {
+          "id": "nam",
+          "x": 430,
+          "face": 0.3,
+          "emotion": "smile",
+          "beats": [
+            {
+              "at": "lớp nam",
+              "pose": "wave"
+            }
+          ]
+        },
+        {
+          "id": "nu",
+          "x": 1490,
+          "face": -0.3,
+          "emotion": "smile",
+          "beats": [
+            {
+              "at": "lớp nữ",
+              "pose": "wave",
+              "emotion": "happy"
+            }
+          ]
+        }
+      ],
+      "labels": [
+        {
+          "text": "LỚP NAM",
+          "at": "lớp nam",
+          "x": 430,
+          "y": 470,
+          "size": 90
+        },
+        {
+          "text": "LỚP NỮ",
+          "at": "lớp nữ",
+          "x": 1490,
+          "y": 470,
+          "size": 90,
+          "color": "gold"
+        }
+      ]
+    },
+    {
+      "kind": "wide",
+      "s": [
+        5
+      ],
+      "set": "lophoc",
+      "board": [
+        "Chữ",
+        "Quốc ngữ"
+      ],
+      "time": "day",
+      "chars": [
+        {
+          "id": "can",
+          "x": 330,
+          "face": 0.6,
+          "pose": "point"
+        },
+        {
+          "id": "nam",
+          "x": 1330,
+          "s": 0.8,
+          "face": -0.6,
+          "emotion": "thinking"
+        },
+        {
+          "id": "nu",
+          "x": 1610,
+          "s": 0.8,
+          "face": -0.6,
+          "emotion": "smile"
+        }
+      ]
+    },
+    {
+      "kind": "crowd",
+      "s": [
+        6
+      ],
+      "set": "dinh",
+      "time": "dusk",
+      "count": 18,
+      "folk": "dan",
+      "emotion": "smile"
+    },
+    {
+      "kind": "closeup",
+      "s": [
+        7
+      ],
+      "who": "diengia",
+      "set": "dinh",
+      "time": "dusk",
+      "side": "left",
+      "emotion": "confident",
+      "pose": "explain",
+      "beats": [
+        {
+          "at": "bỏ hủ tục",
+          "pose": "point",
+          "emotion": "angry"
+        },
+        {
+          "at": "học chữ",
+          "pose": "present",
+          "emotion": "smile"
+        }
+      ],
+      "labels": [
+        {
+          "text": "BỎ HỦ TỤC",
+          "at": "bỏ hủ tục",
+          "color": "gold",
+          "size": 100
+        }
+      ]
+    },
+    {
+      "kind": "closeup",
+      "s": [
+        8
+      ],
+      "who": "quan",
+      "set": "congso",
+      "time": "dusk",
+      "side": "right",
+      "emotion": "nervous",
+      "beats": [
+        {
+          "at": "lo ngại",
+          "pose": "think",
+          "emotion": "angry"
+        }
+      ]
+    },
+    {
+      "kind": "wide",
+      "s": [
+        9
+      ],
+      "set": "truong",
+      "sign": "ĐÔNG KINH NGHĨA THỤC",
+      "time": "night",
+      "chars": [
+        {
+          "id": "nam",
+          "x": 480,
+          "emotion": "sad"
+        }
+      ],
+      "stamp": {
+        "text": "ĐÓNG CỬA",
+        "at": "đóng cửa",
+        "x": 1180,
+        "y": 470
+      }
+    },
+    {
+      "kind": "wide",
+      "s": [
+        10,
+        11
+      ],
+      "set": "lophoc",
+      "board": [
+        "Quốc ngữ"
+      ],
+      "time": "day",
+      "chars": [
+        {
+          "id": "can",
+          "x": 420,
+          "face": 0.4,
+          "emotion": "calm",
+          "beats": [
+            {
+              "at": "bạn",
+              "pose": "wave",
+              "emotion": "happy"
+            }
+          ]
+        },
+        {
+          "id": "nu",
+          "x": 1500,
+          "emotion": "smile"
+        }
+      ],
+      "polaroid": {
+        "at": "mỗi ngày",
+        "who": "can",
+        "caption": "Chữ bạn đang đọc"
+      }
+    }
+  ]
+}

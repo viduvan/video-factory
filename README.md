@@ -109,6 +109,18 @@ claude                                          # mở Claude Code trong repo (�
 - `.claude/settings.json` chỉ cho phép chạy `vf …`, ffprobe/ffmpeg trích khung, pytest, git đọc; chặn `rm`, `git push`, `curl`.
 - Claude **không** tự duyệt bản cuối và clip Flow, **không** đăng YouTube – các bước đó hỏi bạn.
 
+## Skill hoạt hình
+```bash
+bash scripts/install_animation_skills.sh          # cài vào .claude/skills/ của repo
+```
+| Skill | Khổ | Dùng cho |
+|---|---|---|
+| `/phim-su-2d` | 16:9, 1–10 phút | phim lịch sử nhân vật 2D (`vf puppet`) |
+| `/stick-figure`, `/zach-d-films` | 9:16, 30–45 giây | giải thích "vì sao", "nếu… thì" có giọng đọc |
+| `/vox`, `/graph`, `/kurzgesagt` | 9:16, vài giây, không tiếng | cảnh bản đồ giấy, biểu đồ, vũ trụ để chèn vào phim |
+
+Mười skill còn lại nằm ở `third_party/claude-animation-skills/skills-unused/`. Nguồn và giấy phép: `third_party/README.md`.
+
 ## /gen-video – video đồ hoạ chuyển động từ một chủ đề
 ```bash
 vf motion styles                                   # edu-navy, whiteboard, paper-cutout, cinematic-dark, compare-split
