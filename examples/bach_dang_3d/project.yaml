@@ -1,0 +1,9 @@
+name: bach_dang_3d
+type: motion
+motion: {script: motion.json, style: history-lacquer, fps: 30, watermark: true}
+brand: {watermark_text: ["ChimSe", "@kentv2194"]}
+tts:
+  # đổi provider: gemini | aistudio | vieneu | edge  (xem CLAUDE.md – chuỗi dự phòng)
+  narrator: {provider: dummy, voice: default, style: "Người dẫn phim tài liệu lịch sử, giọng nam Bắc chuẩn Hà Nội, trầm, chậm rãi, trang trọng"}
+music: {generator: stableaudio, mood: history, track_len: 60, gain_db: -16}
+publish: {title: "Bạch Đằng 938 – Bãi cọc dưới lòng sông"}

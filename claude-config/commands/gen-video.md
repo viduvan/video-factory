@@ -9,6 +9,7 @@ Bạn là đạo diễn video. Làm lần lượt, báo ngắn gọn bằng ti�
 1. **Làm rõ** (chỉ hỏi nếu thiếu): đối tượng xem, mục đích (YouTube / trình bày / giảng dạy), độ dài (mặc định 75 s), style (nếu không ghi: chọn theo `vf motion styles`), engine giọng (mặc định chuỗi `gemini,vieneu`).
 2. **Nghiên cứu**: tra web các dữ kiện cần dùng; ghi `projects/<slug>/sources.md` (dữ kiện – link). Chỉ dùng dữ kiện có nguồn; số liệu không chắc → bỏ hoặc ghi rõ "minh hoạ".
 2b. **Chủ đề lịch sử**: dùng style `history-archive` (sáng) / `history-lacquer` (tối), bộ cảnh dateline · map · figure · document · chain · archive, bật `captions` + `sfx`; mẫu: `examples/history_demo`. Mọi dữ kiện ghi vào `sources.md` kèm nhãn [Unverified] cho tới khi người dùng đối chiếu SGK.
+2c. **Cảnh 3D**: chạy `vf motion worlds`; chỉ khi có bối cảnh khớp chủ đề mới dùng `scene3d` (1–2 cảnh cao trào, còn lại dùng cảnh thường). Mẫu: `examples/bach_dang_3d` (`vf motion new <dir> --template 3d`). Chưa có bối cảnh phù hợp → báo người dùng, không mượn bối cảnh sai.
 3. **Tạo project**: `vf motion new projects/<slug> --style <style>`; sửa `project.yaml` (`name`, `publish.title`, `tts.narrator`: provider/voice/style giọng Bắc).
 4. **Viết `motion.json`** theo `docs/MOTION_SCHEMA.md`: ~ (độ dài/8) cảnh, mỗi narration 1–2 câu tự nhiên, giọng Bắc, số đọc bằng chữ; mỗi phần tử có `kw` lấy nguyên văn từ narration.
 5. **Xem nhanh**: `vf motion stills projects/<slug>/project.yaml` → Read các ảnh `out/stills/*.jpg`. Sửa chữ tràn, chồng, sai chính tả, icon không hợp → lặp đến khi sạch (≤ 3 vòng).

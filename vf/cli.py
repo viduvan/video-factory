@@ -149,12 +149,22 @@ def motion_styles():
         typer.echo(f"{k:15s} {v}")
 
 
+@motion_app.command("worlds")
+def motion_worlds():
+    """List the 3D worlds and shots usable in a scene3d scene."""
+    from .motion.world3d import WORLDS
+    for k, w in WORLDS.items():
+        typer.echo(f"{k}: {w['desc']}")
+        for s, desc in w["shots"].items():
+            typer.echo(f"  {s:14s} {desc}")
+
+
 @motion_app.command("new")
 def motion_new(dest: Path, style: str = "", title: str = "Video mới", template: str = "general"):
-    """Scaffold a motion project. --template general|history (history = bộ cảnh lịch sử, captions + sfx)."""
+    """Scaffold a motion project. --template general|history|3d (history = bộ cảnh lịch sử, captions + sfx; 3d = có cảnh 3D)."""
     import re, shutil
-    src = Path(__file__).resolve().parent.parent / "examples" / {"general": "motion_demo", "history": "history_demo"}[template]
-    style = style or ("history-archive" if template == "history" else "edu-navy")
+    src = Path(__file__).resolve().parent.parent / "examples" / {"general": "motion_demo", "history": "history_demo", "3d": "bach_dang_3d"}[template]
+    style = style or {"history": "history-archive", "3d": "history-lacquer"}.get(template, "edu-navy")
     shutil.copytree(src, dest, ignore=shutil.ignore_patterns("out", ".vfcache", "tts_inbox"))
     y = (dest / "project.yaml").read_text(encoding="utf-8")
     y = re.sub(r"style: [a-z-]+", f"style: {style}", y, count=1)
@@ -167,7 +177,7 @@ def motion_new(dest: Path, style: str = "", title: str = "Video mới", template
 
 @motion_app.command("stills")
 def motion_stills(project: Path):
-    """Fast preview: one still per scene (near the end of its narration) → out/stills/*.jpg."""
+    """Fast preview: one still per scene, one per shot for 3D (near the end of its narration) → out/stills/*.jpg."""
     require()
     from .motion.pipeline import run_motion
     r = run_motion(config.load(project), {"stills"})

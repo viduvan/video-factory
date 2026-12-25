@@ -31,6 +31,20 @@ Thời lượng mỗi cảnh = độ dài giọng đọc + 1.2 s. Video 60–90 
 | `chain` | `kicker`, `heading`, `nodes[] {tag, icon, label, desc, kw}` (3–4) | Bối cảnh → diễn biến → kết quả → ý nghĩa |
 | `archive` | `kicker`, `image`, `caption`, `source`, `kw`, `kenburns [x, y]` | Ảnh tư liệu trong khung giấy rách, băng dính, zoom chậm |
 
+### Cảnh 3D (`scene3d`)
+```json
+{"type": "scene3d", "narration": "Quân giặc tiến vào. Khi triều rút, bãi cọc lộ ra. Thuyền giặc vướng cọc.",
+ "data": {"world": "song-bai-coc", "title": "938", "subtitle": "Sông Bạch Đằng",
+          "shots": [{"shot": "doan-thuyen"}, {"shot": "trieu-rut", "kw": "triều rút"}, {"shot": "va-coc", "kw": "Thuyền giặc"}]}, "hold": 1.5}
+```
+- Xem bối cảnh và cú máy có sẵn: `vf motion worlds`. Tên sai → báo lỗi ngay khi đọc kịch bản.
+- Cú máy đầu chạy từ đầu cảnh; các cú sau cắt ngay trước khi đọc `kw` (viết theo đúng thứ tự trong lời đọc). Mỗi cú nên ≥ 3 s, `va-coc` ≥ 4 s.
+- `title`/`subtitle` (tuỳ chọn) chỉ hiện trong cú máy đầu. `note` mặc định "Cảnh dựng 3D minh hoạ", luôn hiện.
+- `"sfx": true` tự thêm trống, tiếng nước rút, tiếng va cọc đúng lúc. `vf motion stills` cho 1 ảnh mỗi cú máy.
+- Cần Google Chrome + GPU để nhanh; không có thì tự chuyển sang vẽ bằng CPU (rất chậm).
+- **Chỉ dùng khi bối cảnh khớp chủ đề**; hình 3D là minh hoạ, ghi rõ phần nào không có nguồn trong `sources.md`.
+- Thêm bối cảnh: viết `vf/motion/worlds/<tên>.js` (theo mẫu `song-bai-coc.js`) và khai báo trong `vf/motion/world3d.py`.
+
 Cấp kịch bản: `"captions": true` → phụ đề hiện từng từ cháy vào video; `"sfx": true` → âm thanh tạo bằng thuật toán (lật giấy khi chuyển cảnh, tick khi hiện ý, đóng dấu, bút viết, ghim bản đồ, vút khi vẽ tuyến, màn trập ảnh).
 **Bản đồ:** bờ biển Natural Earth (không có biên giới). Bản đồ có lãnh thổ Việt Nam **bắt buộc** có `labels` "QĐ. Hoàng Sa", "QĐ. Trường Sa". Ghi `note` "Sơ đồ minh hoạ".
 Ảnh (`image`): đường dẫn tương đối so với project; chỉ dùng ảnh có quyền, ghi `source`.

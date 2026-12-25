@@ -8,7 +8,7 @@ from ..core.tts import TTSService, Line
 from ..core import audio as A, publish as P
 from ..core.ffmpeg import run, duration
 from ..core.log import get
-from . import STYLES_DIR
+from . import STYLES_DIR, world3d
 from .schema import MotionScript
 
 log = get("vf.motion")
@@ -100,6 +100,8 @@ def build_data(script: MotionScript, tl, watermark: list[str], base: Path | None
             ev.append((d["t"], "shutter"))
         if s.type == "map":
             d.setdefault("bounds", [95, 5, 125, 25]); d["_geo"] = geo_rings(d["bounds"])
+        if s.type == "scene3d":
+            ev += world3d.time_shots(d["shots"], T, lambda kw, j, n: _kw_time(s.narration, kw, T["v"], T["vd"], j, n), log.warning)
         if "image" in d:
             d["image"] = _asset(base, d["image"])
         if i:
@@ -108,7 +110,11 @@ def build_data(script: MotionScript, tl, watermark: list[str], base: Path | None
         if script.captions:
             sc["words"] = _words(s.narration, T["v"], T["vd"])
         scenes.append(sc)
-    return {"scenes": scenes, "header": script.header, "watermark": watermark, "caps": script.captions, "_sfx": ev}
+    out = {"scenes": scenes, "header": script.header, "watermark": watermark, "caps": script.captions, "_sfx": ev}
+    names = sorted({s.data["world"] for s in script.scenes if s.type == "scene3d"})
+    if names:
+        out["world3d"] = world3d.page_data(names)
+    return out
 
 
 def build_html(data: dict, style: str, out: Path) -> Path:
@@ -118,8 +124,41 @@ def build_html(data: dict, style: str, out: Path) -> Path:
              f"@font-face{{font-family:'VF Lora';font-style:italic;src:url('{fu('Lora-Italic-Variable.ttf')}');font-weight:400 700}}"
              f"@font-face{{font-family:'VF Sans';src:url('{fu('SourceSans3-Variable.ttf')}');font-weight:200 900}}")
     data = {k: v for k, v in data.items() if not k.startswith("_")}
-    html = RUNTIME.read_text(encoding="utf-8").replace("/*FONTS*/", fonts).replace("/*STYLE*/", css).replace("/*DATA*/", json.dumps(data, ensure_ascii=False))
+    html = RUNTIME.read_text(encoding="utf-8").replace("/*IMPORTMAP*/", json.dumps(world3d.importmap()) if "world3d" in data else "{}").replace("/*FONTS*/", fonts).replace("/*STYLE*/", css).replace("/*DATA*/", json.dumps(data, ensure_ascii=False))
     out.write_text(html, encoding="utf-8")
+    return out
+
+
+GPU_ARGS = ["--enable-gpu", "--ignore-gpu-blocklist", "--use-angle=vulkan", "--enable-features=Vulkan"]
+FILE_ARGS = ["--allow-file-access-from-files"]          # motion.html loads the bundled three.js modules from disk
+GL_NAME = """() => { const g = document.createElement('canvas').getContext('webgl2'); if (!g) return '';
+  const e = g.getExtension('WEBGL_debug_renderer_info'); return g.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : g.RENDERER) }"""
+
+
+def _launch(pw, use_3d: bool):
+    """Bundled Chromium for flat videos. For 3D: installed Chrome on the GPU, else software WebGL (same picture, slow)."""
+    if not use_3d:
+        return pw.chromium.launch()
+    try:
+        b = pw.chromium.launch(channel="chrome", args=GPU_ARGS + FILE_ARGS)
+        pg = b.new_page(); name = pg.evaluate(GL_NAME); pg.close()
+        if name and "SwiftShader" not in name:
+            log.info("3D on %s", name); return b
+        b.close()
+    except Exception as e:                              # Chrome not installed, or no usable GPU driver
+        log.info("Chrome GPU unavailable: %s", str(e).splitlines()[0])
+    log.warning("3D scenes rendered in software – slow. Install Google Chrome + GPU driver to speed up")
+    return pw.chromium.launch(args=["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] + FILE_ARGS)
+
+
+def still_times(script: MotionScript, data: dict) -> list[float]:
+    """One review still per scene, near the end of its narration; 3D scenes get one per shot."""
+    out = []
+    for s, x in zip(script.scenes, data["scenes"]):
+        if s.type == "scene3d":
+            out += [round(q["t0"] + 0.75 * (q["t1"] - q["t0"]), 2) for q in x["data"]["shots"]]
+        else:
+            out.append(round(x["v"] + x["vd"] * 0.9, 2))
     return out
 
 
@@ -131,8 +170,8 @@ def render_frames(html: Path, out_dir: Path, fps: int = 30, chunk: int = 300, ti
     h = hashlib.sha256(html.read_bytes()).hexdigest()[:12]
     parts = []
     with sync_playwright() as pw:
-        b = pw.chromium.launch(); pg = b.new_page(viewport={"width": 1920, "height": 1080})
-        pg.goto(html.resolve().as_uri()); pg.evaluate("document.fonts.ready.then(()=>1)"); pg.wait_for_timeout(600)
+        b = _launch(pw, '"world3d": ' in html.read_text(encoding="utf-8")); pg = b.new_page(viewport={"width": 1920, "height": 1080})
+        pg.goto(html.resolve().as_uri()); pg.evaluate("document.fonts.ready.then(()=>1)"); pg.evaluate("Promise.resolve(window.READY).then(()=>1)"); pg.wait_for_timeout(600)
         if times is not None:
             for t in times:
                 pg.evaluate("t=>draw(t)", t)
@@ -176,8 +215,7 @@ def run_motion(proj: Project, stages: set[str] | None = None) -> dict:
                                                    "spans": [[x["s"] + (0.5 if i else 0), x["e"] - 0.4] for i, x in enumerate(tl)]}),
                                        encoding="utf-8")
     if stages == {"stills"}:
-        mids = [round((x["v"] + x["vd"] * 0.9), 2) for x in tl]
-        st = render_frames(html, out / "stills", times=mids)
+        st = render_frames(html, out / "stills", times=still_times(script, data))
         return {"stills": [str(p) for p in st], "seconds": total}
 
     # voice track: each narration at its v-time

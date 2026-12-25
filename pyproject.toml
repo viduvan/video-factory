@@ -25,7 +25,7 @@ include = ["vf*"]
 
 [tool.setuptools.package-data]
 "vf.story" = ["presets/*.yaml"]
-"vf.motion" = ["runtime.html", "styles/*"]
+"vf.motion" = ["runtime.html", "styles/*", "stage3d.js", "worlds/*.js", "vendor/three/**/*"]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]      # tests import helpers from tests.conftest

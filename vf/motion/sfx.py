@@ -5,8 +5,9 @@ from pathlib import Path
 import numpy as np
 
 SR = 48000
-KINDS = ("page", "tick", "stamp", "pen", "whoosh", "pin", "shutter")
-PEAK = {"page": .45, "tick": .3, "stamp": .85, "pen": .25, "whoosh": .3, "pin": .22, "shutter": .45}
+KINDS = ("page", "tick", "stamp", "pen", "whoosh", "pin", "shutter", "drum", "tide", "crash")
+PEAK = {"page": .45, "tick": .3, "stamp": .85, "pen": .25, "whoosh": .3, "pin": .22, "shutter": .45,
+        "drum": .4, "tide": .22, "crash": .6}
 
 
 def _lp(x: np.ndarray, k: int) -> np.ndarray:
@@ -44,6 +45,19 @@ def synth(kind: str) -> np.ndarray:
         t = _t(0.2); y = np.zeros(t.size)
         for o in (0, int(0.085 * SR)):
             m = min(int(0.02 * SR), t.size - o); y[o:o + m] += rng.standard_normal(m) * np.exp(-np.arange(m) / SR * 220) * 0.6
+    elif kind == "drum":                     # low war drum
+        t = _t(1.1); n = _lp(rng.standard_normal(t.size), 24); f = 62 + 45 * np.exp(-t * 28)
+        y = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 4.6) + n / n.std() * 0.14 * np.exp(-t * 38)
+    elif kind == "tide":                     # water drawing back: slow filtered swell
+        t = _t(4.0); n = rng.standard_normal(t.size); n = _lp(n, 14) - _lp(n, 220)
+        y = n / n.std() * 0.3 * np.sin(np.pi * t / 4.0) ** 1.5 * (1 + 0.4 * np.sin(2 * np.pi * 0.9 * t))
+    elif kind == "crash":                    # hull on stakes: wood cracks + thump + spray
+        t = _t(2.2); y = np.zeros(t.size); m = int(0.12 * SR); q = np.arange(m) / SR
+        for _ in range(26):
+            o = int(min(1.8, abs(rng.normal(0, 0.22))) * SR)
+            y[o:o + m] += (np.sin(2 * np.pi * rng.uniform(180, 1100) * q) + rng.standard_normal(m) * 0.8) * np.exp(-q * rng.uniform(40, 110)) * rng.uniform(0.2, 0.8)
+        n = rng.standard_normal(t.size); n = _lp(n, 6) - _lp(n, 60)
+        y += 1.1 * np.sin(2 * np.pi * np.cumsum(48 + 50 * np.exp(-t * 18)) / SR) * np.exp(-t * 5) + n / n.std() * 0.3 * np.minimum(1, t * 12) * np.exp(-t * 2.6)
     else:
         raise ValueError(kind)
     y[-64:] *= np.linspace(1, 0, 64)

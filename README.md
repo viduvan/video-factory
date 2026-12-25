@@ -126,6 +126,7 @@ Mười skill còn lại nằm ở `third_party/claude-animation-skills/skills-u
 vf motion styles                                   # edu-navy, whiteboard, paper-cutout, cinematic-dark, compare-split
 vf motion new projects/qtks --style edu-navy       # sửa motion.json (docs/MOTION_SCHEMA.md)
 vf motion stills projects/qtks/project.yaml        # xem nhanh 1 khung/cảnh
+vf motion worlds                                   # bối cảnh 3D cho cảnh scene3d (mẫu: vf motion new <dir> --template 3d)
 vf run projects/qtks/project.yaml                  # dựng MP4 1080p30 + SRT + metadata
 # hoặc trong Claude Code:  /gen-video "Giới thiệu ngành Quản trị Khách sạn – ĐH Điện lực" --style edu-navy --len 75
 ```

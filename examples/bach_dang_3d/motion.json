@@ -1,0 +1,24 @@
+{
+  "title": "Bạch Đằng 938 – Bãi cọc dưới lòng sông",
+  "header": "LỊCH SỬ VIỆT NAM  ·  938",
+  "style": "history-lacquer",
+  "captions": true,
+  "sfx": true,
+  "scenes": [
+    {"type": "scene3d",
+     "narration": "Năm chín trăm ba mươi tám, quân Nam Hán theo nước triều, tiến vào sông Bạch Đằng. Khi triều rút, bãi cọc nhọn Ngô Quyền cho đóng ngầm dưới lòng sông dần lộ ra. Thuyền giặc quay đầu tháo chạy, vướng cọc, mắc lại giữa dòng.",
+     "data": {"world": "song-bai-coc", "title": "938", "subtitle": "Sông Bạch Đằng",
+              "shots": [{"shot": "doan-thuyen"},
+                        {"shot": "trieu-rut", "kw": "triều rút"},
+                        {"shot": "va-coc", "kw": "Thuyền giặc"}]},
+     "hold": 1.5},
+    {"type": "figure",
+     "narration": "Người chỉ huy trận đánh là Ngô Quyền. Sau chiến thắng, ông lên ngôi vua, mở ra thời kỳ độc lập lâu dài.",
+     "data": {"kicker": "NGƯỜI CHỈ HUY", "name": "Ngô Quyền", "years": "898 – 944", "role": "Vị vua đầu tiên của nhà Ngô",
+              "facts": [{"text": "Dùng thuỷ triều và bãi cọc ngầm để phá thuyền địch", "kw": "trận đánh"},
+                        {"text": "Lên ngôi vua sau chiến thắng", "kw": "lên ngôi vua"}]}},
+    {"type": "closing",
+     "narration": "Chiến thắng Bạch Đằng khép lại gần một nghìn năm Bắc thuộc.",
+     "data": {"kicker": "BẠCH ĐẰNG · 938", "title": "Mở ra thời độc lập", "tagline": "Mưu lược dựa vào con nước", "url": "ChimSe · @kentv2194"}}
+  ]
+}

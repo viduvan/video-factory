@@ -25,6 +25,14 @@ svg.ic{stroke:var(--accent);fill:none;stroke-width:1.6;stroke-linecap:round;stro
 #cap .w0{opacity:.5}#cap .w2{color:var(--capkw,#ffd25a)}
 </style>
 <style>/*STYLE*/</style>
+<style>
+.s3 canvas{position:absolute;inset:0;transform:scale(1.03)}
+.s3 .vg{position:absolute;inset:-20px;background:radial-gradient(ellipse at 50% 48%,transparent 55%,rgba(10,5,2,.5) 100%)}
+.s3 .tt{position:absolute;left:110px;bottom:190px;color:#fff6e6;text-shadow:0 2px 22px rgba(20,8,0,.75)}
+.s3 .nt{position:absolute;right:60px;top:48px;color:#fff6e6;font-size:24px;font-weight:500;text-shadow:0 1px 6px rgba(0,0,0,.7)}
+.on3d #hdr,.on3d #wm{color:#fff6e6!important;text-shadow:0 1px 8px rgba(0,0,0,.7)}.on3d #wm{opacity:.8}
+</style>
+<script type="importmap">/*IMPORTMAP*/</script>
 </head><body>
 <div id="bg"></div><canvas id="fx" width="1920" height="1080"></canvas>
 <div id="stage"></div><div id="hdr"></div><div id="cap"></div><div id="wm"></div><div id="black"></div>
@@ -222,6 +230,12 @@ Object.assign(B,{
    const im=el.querySelector('.im');im.style.transformOrigin=`${kb[0]*100}% ${kb[1]*100}%`;im.style.transform=`scale(${1+0.09*ease(l/(S.e-S.s))})`;
    el.querySelectorAll('.tp').forEach((e,i)=>e.style.opacity=ease((a-0.3-i*0.1)/0.3));set(el.querySelector('.cp'),ease((l-1.0)/0.7))}}}
 });
+/* 3D: sân khấu riêng vẽ, ở đây chỉ chép khung và đặt chữ */
+let G3=null;
+B.scene3d=(d,S)=>{const el=H(`<div class="scene s3"><canvas width="1920" height="1080"></canvas><div class="vg"></div>${d.title?`<div class="tt"><div class="big" style="font-size:${d.title.length>8?100:168}px;line-height:1">${d.title}</div><div style="font:500 50px/1.3 var(--head)">${d.subtitle||''}</div></div>`:''}<div class="nt">${d.note||'Cảnh dựng 3D minh hoạ'}</div></div>`);
+ const c=el.querySelector('canvas').getContext('2d'),tt=el.querySelector('.tt'),e1=d.shots[0].t1;
+ return {el,draw(l,t){if(G3)G3.paint(d.world,d.shots,t,c);if(tt)set(tt,ease((l-0.7)/0.8)*ease((e1-0.2-t)/0.6),0,18*(1-ease((l-0.7)/0.8)))}}};
+window.READY=D.world3d?import(D.world3d.stage).then(async m=>{await m.boot(D.world3d.names);G3=m;draw(0)}):null;
 /* word-by-word captions */
 const CAP=document.getElementById('cap');
 D.scenes.forEach(s=>{if(!s.words)return;const ch=[];let c=[];s.words.forEach((w,i)=>{c.push(i);if(c.length>=8||(/[.,;:!?…]$/.test(w[0])&&c.length>=3)){ch.push(c);c=[]}});if(c.length)ch.push(c);s._ch=ch});
@@ -252,8 +266,10 @@ function fx(t){cx.clearRect(0,0,1920,1080);
  else if(FX==='archive'||FX==='archive-dark'){fxArchive(t,FX==='archive-dark')}
  else if(FX==='paper'){for(let i=0;i<5;i++){cx.fillStyle=`rgba(181,72,46,${.05+i*.012})`;cx.beginPath();const y=900+i*34+Math.sin(t*.4+i)*8;cx.moveTo(0,1080);for(let x=0;x<=1920;x+=60)cx.lineTo(x,y+Math.sin(x/170+i+t*.25)*22);cx.lineTo(1920,1080);cx.fill()}}}
 function draw(t){fx(t);caps(t);const S=D.scenes;
- S.forEach((s,i)=>{const b=SC[i],o=(i?ease((t-s.s-0.05)/0.5):1)*(i<S.length-1?ease((s.e-t)/0.4):1);b.el.style.opacity=o;b.el.style.display=o>0.001?'block':'none';
-  b.el.style.transform=`translateY(${(i?16*(1-ease((t-s.s)/0.6)):0)-(i<S.length-1?16*(1-ease((s.e-t)/0.4)):0)}px)`;if(o>0.001)b.draw(t-s.s,t)});
+ S.forEach((s,i)=>{const b=SC[i],is3=s.type==='scene3d',jn=is3&&i&&S[i-1].type==='scene3d',jx=is3&&S[i+1]&&S[i+1].type==='scene3d',/* hai cảnh 3D liền nhau: cắt thẳng */
+   o=(jn&&t<s.s)||(jx&&t>=s.e)?0:(i&&!jn?ease((t-s.s-0.05)/0.5):1)*(i<S.length-1&&!jx?ease((s.e-t)/0.4):1);b.el.style.opacity=o;b.el.style.display=o>0.001?'block':'none';
+  b.el.style.transform=`translateY(${is3?0:(i?16*(1-ease((t-s.s)/0.6)):0)-(i<S.length-1?16*(1-ease((s.e-t)/0.4)):0)}px)`;if(o>0.001)b.draw(t-s.s,t)});
+ const cur=S.find(s=>t<s.e)||S[S.length-1];document.body.classList.toggle('on3d',cur.type==='scene3d');
  document.getElementById('hdr').style.opacity=D.header?ease((t-S[0].e+0.2)/0.6)*ease((S[S.length-1].s+0.3-t)/0.6):0;
  document.getElementById('black').style.opacity=ease((t-(S[S.length-1].e-1.1))/1.1)}
 window.draw=draw;window.TOTAL=D.scenes[D.scenes.length-1].e;draw(0);
