@@ -27,6 +27,17 @@ def lock(folder: Path):
         yield
 
 
+@contextlib.contextmanager
+def temp_beside(path: Path):
+    """File tạm cùng thư mục, cùng đuôi; người gọi tự đổi tên khi xong, còn sót thì được dọn."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tam_", suffix=path.suffix); os.close(fd)
+    try:
+        yield Path(tmp)
+    finally:
+        Path(tmp).unlink(missing_ok=True)
+
+
 def _replace(path: Path, write) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=path.parent, prefix=".tam_", suffix=path.suffix)
