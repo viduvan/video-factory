@@ -1,7 +1,9 @@
 // VF Studio – các trang. Dữ liệu luôn lấy từ máy chủ; trang chỉ giữ thứ đang mở và thứ đang gõ dở.
-import { $, main, S, P, KIND, PLAY, h, vn, clock, toast, api, act, dialog, audio, play, stopPlay, drawPlayer, playBtn, cur, media, frame, loadProject, keep } from './lib.js';
+import { $, main, S, P, KIND, PLAY, h, vn, clock, toast, api, act, dialog, audio, play, stopPlay, drawPlayer, playBtn, cur, media, frame, loadProject, keep, quiet } from './lib.js';
 import { STORY, loadStory, presetPicker, guessRoles } from './story.js';
 import { FILM, loadFilm } from './film.js';
+import { PANEL, loadPanel, panelRefresh } from './panel.js';
+import { pageStore } from './kho.js';
 
 // ---------- dự án ----------
 async function pageProjects(live = () => true) {
@@ -9,15 +11,22 @@ async function pageProjects(live = () => true) {
   const ours = L.filter(x => KIND[x.kind]), rest = L.filter(x => !KIND[x.kind]);
   document.title = 'Dự án · VF Studio';
   main.replaceChildren(h('div', { className: 'bar', style: 'margin-bottom:20px' }, h('h1', { className: 'grow' }, 'Dự án'),
-    h('button', { className: 'go', onclick: () => newProject('truyen') }, '+ Truyện audio'), h('button', { className: 'go', onclick: () => newProject('tulieu') }, '+ Phim tư liệu')),
-    ours.length ? h('div', { className: 'list' }, ours.map(x => h('a', { className: 'proj', href: `#/p/${encodeURIComponent(x.slug)}/thu` },
+    h('button', { className: 'go', onclick: () => newProject('truyen') }, '+ Truyện audio'), h('button', { className: 'go', onclick: () => newProject('tulieu') }, '+ Phim tư liệu'), h('button', { onclick: act(newPanel) }, '+ Loại khác')),
+    ours.length ? h('div', { className: 'list' }, ours.map(x => h('a', { className: 'proj', href: `#/p/${encodeURIComponent(x.slug)}/${isPanel(x.kind) ? 'dung' : 'thu'}` },
       h('div', {}, h('b', {}, x.title), h('span', { className: 'small mute' }, x.slug)),
       h('div', {}, x.locked ? h('span', { className: 'chip ok' }, 'Đã chốt') : h('span', { className: 'small mute' }, KIND[x.kind])),
-      h('div', {}, h('div', { className: 'meter' }, h('i', { style: `width:${100 * x.ok / (x.total || 1)}%` }), h('i', { className: 'low', style: `width:${100 * x.low / (x.total || 1)}%` })),
+      isPanel(x.kind) ? h('div', { className: 'small mute' }, x.trang_thai) : h('div', {}, h('div', { className: 'meter' }, h('i', { style: `width:${100 * x.ok / (x.total || 1)}%` }), h('i', { className: 'low', style: `width:${100 * x.low / (x.total || 1)}%` })),
         h('div', { className: 'small mute num', style: 'margin-top:5px' }, x.total ? `${x.ok}/${x.total} câu đạt${x.low ? `, ${x.low} khớp thấp` : ''} · ${clock(x.seconds)}` : 'Chưa có lời')))))
       : h('div', { className: 'list empty' }, h('p', {}, 'Chưa có dự án nào. Bấm “+ Truyện audio” hoặc “+ Phim tư liệu” để bắt đầu.')),
     rest.length ? h('details', { style: 'margin-top:22px' }, h('summary', { className: 'mute' }, `${rest.length} thư mục chưa mở được trong phòng thu`),
       h('ul', { className: 'mute small' }, rest.map(x => h('li', {}, x.title, x.msg ? `: ${x.msg}` : '')))) : '');
+}
+const isPanel = k => ['docu', 'motion', 'puppet'].includes(k);
+async function newPanel() {
+  const title = h('input', { required: true, maxLength: 100 }), L = [['motion/general', 'Đồ hoạ chuyển động: giới thiệu, giải thích'], ['motion/history', 'Đồ hoạ chuyển động: lịch sử'], ['motion/3d', 'Đồ hoạ chuyển động: có cảnh 3D'], ['puppet/general', 'Hoạt hình nhân vật 2D lịch sử'], ['docu/general', 'Phim docu: đội agent viết, hình từ clip Google Flow']], kind = h('select', {}, L.map(([v, t]) => h('option', { value: v }, t)));
+  const slug = await dialog('Dự án mới', h('div', {}, h('label', { className: 'f' }, h('span', {}, 'Tên'), title), h('label', { className: 'f' }, h('span', {}, 'Loại'), kind), h('p', { className: 'small mute' }, 'Dự án mở ra với nội dung mẫu để bạn thay dần. Bạn cũng có thể nhờ Claude Code viết kịch bản vào đúng các file đó.')),
+    [['Bỏ qua', null], ['Tạo', async () => { if (!title.value.trim()) throw Error('Hãy đặt tên'); const [k, mau] = kind.value.split('/'); return (await api('/projects', { kind: k, mau, title: title.value })).slug; }, 'go']]);
+  if (slug) location.hash = `#/p/${encodeURIComponent(slug)}/dung`;
 }
 async function newProject(kind) {
   const title = h('input', { required: true, maxLength: 120 }), text = h('textarea', { rows: 10 }), story = kind === 'truyen';
@@ -176,7 +185,7 @@ const JS = { cho: ['Đang chờ', 'warn'], chay: ['Đang chạy', 'ok'], xong: [
 function pageJobs() {
   document.title = 'Hàng đợi · VF Studio'; const act2 = p => act(async () => { await api('/jobs/' + p[0], p[1] || {}); await poll(); });
   const on = S.jobs.filter(j => ['cho', 'chay'].includes(j.status)).sort((a, b) => (b.status === 'chay') - (a.status === 'chay')), off = S.jobs.filter(j => !on.includes(j)).reverse();
-  const row = j => h('div', { className: 'job' }, h('div', { className: 'bar' }, h('span', { className: 'chip ' + JS[j.status][1] }, JS[j.status][0]), h('b', { className: 'grow' }, j.project ? h('a', { href: `#/p/${encodeURIComponent(j.project)}/${j.trang || { anh: 'hinh', nhac: 'hinh', tai: 'hinh', nhap: 'hinh', xem_thu: 'xuat', xuat: 'xuat', dang: 'dang' }[j.kind] || 'thu'}` }, j.title) : j.title), h('span', { className: 'mute small num' }, j.kind === 'thu' ? `${j.done}/${j.total} câu · ` : j.kind === 'anh' ? `${j.done}/${j.total} · ` : '', j.created.slice(5, 16)),
+  const row = j => h('div', { className: 'job' }, h('div', { className: 'bar' }, h('span', { className: 'chip ' + JS[j.status][1] }, JS[j.status][0]), h('b', { className: 'grow' }, j.project ? h('a', { href: `#/p/${encodeURIComponent(j.project)}/${j.trang || { vf: 'dung',  anh: 'hinh', nhac: 'hinh', tai: 'hinh', nhap: 'hinh', xem_thu: 'xuat', xuat: 'xuat', dang: 'dang' }[j.kind] || 'thu'}` }, j.title) : j.title), h('span', { className: 'mute small num' }, j.kind === 'thu' ? `${j.done}/${j.total} câu · ` : j.kind === 'anh' ? `${j.done}/${j.total} · ` : '', j.created.slice(5, 16)),
     j.status === 'cho' ? [h('button', { className: 'quiet', onclick: act2([j.id + '/move', { delta: -1 }]) }, 'Lên trước'), h('button', { className: 'quiet', onclick: act2([j.id + '/move', { delta: 1 }]) }, 'Lùi lại')] : null,
     ['cho', 'chay'].includes(j.status) ? h('button', { onclick: act2([j.id + '/stop']) }, j.status === 'chay' ? 'Dừng' : 'Bỏ') : null),
     j.status === 'chay' ? h('div', { className: 'meter', style: 'margin-top:10px' }, h('i', { style: `width:${100 * j.done / j.total}%` })) : null,
@@ -187,12 +196,13 @@ function pageJobs() {
 }
 
 // ---------- khung chung ----------
-const pages = () => S.p?.kind === 'truyen' ? STORY : FILM;
+const pages = () => S.p?.kind === 'truyen' ? STORY : S.p?.panel ? {} : FILM;
 let route = [], lastJobs = '', shownHash = location.hash, token = 0;
 async function poll() {
   const s = await api('/status'); S.jobs = s.jobs; S.gpu = s.gpu;
   $('#gpu').textContent = s.gpu ? `GPU ${vn(s.gpu.used / 1024)}/${vn(s.gpu.total / 1024, 0)} GB` : ''; const n = s.jobs.filter(j => ['cho', 'chay'].includes(j.status)).length; $('#njobs').textContent = n; $('#njobs').hidden = !n;
   const k = JSON.stringify(s.jobs); if (k === lastJobs) return;
+  if (route[0] === 'p' && S.p?.panel) { if (await panelRefresh(quiet() && !S.dirty)) lastJobs = k; return; }
   if (route[0] === 'p' && pages()[route[2]]) { if (await pages().refresh(route[2])) lastJobs = k; return; }
   lastJobs = k;
   if (route[0] === 'viec') pageJobs();
@@ -207,10 +217,10 @@ async function go() {
   shownHash = location.hash; const me = ++token; route = location.hash.replace(/^#\//, '').split('/').map(decodeURIComponent);
   document.querySelectorAll('nav a').forEach(a => { const k = a.getAttribute('href').slice(2); (k === route[0] || (!k && ['', 'p'].includes(route[0]))) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   try {
-    if (route[0] === 'p') { if (S.p?.slug !== route[1]) { S.ch = null; S.open = null; S.filter = 'all'; stopPlay(); } S.voices ??= await api('/voices'); await loadProject(route[1]); if (me !== token) return; if (S.p.kind === 'truyen' && route[2] !== 'thu') { await loadStory(); if (me !== token) return; }
+    if (route[0] === 'p') { if (S.p?.slug !== route[1]) { S.ch = null; S.open = null; S.filter = 'all'; stopPlay(); } S.voices ??= await api('/voices'); await loadProject(route[1]); if (S.p.panel) await loadPanel(route[1]); if (me !== token) return; if (S.p.panel) { await (PANEL[route[2]] || PANEL.dung)(); if (me === token) scrollTo(0, 0); return; } if (S.p.kind === 'truyen' && route[2] !== 'thu') { await loadStory(); if (me !== token) return; }
       if (S.p.kind === 'tulieu' && FILM[route[2]]) { await loadFilm(); if (me !== token) return; }
       if (pages()[route[2]]) pages()[route[2]](); else route[2] === 'loi' ? drawScript() : drawVoice(); }
-    else if (route[0] === 'giong') await pageVoices(() => me === token); else if (route[0] === 'viec') pageJobs(); else await pageProjects(() => me === token);
+    else if (route[0] === 'giong') await pageVoices(() => me === token); else if (route[0] === 'viec') pageJobs(); else if (route[0] === 'kho') await pageStore(() => me === token); else await pageProjects(() => me === token);
     if (me === token) scrollTo(0, 0);
   } catch (e) { if (me !== token) return; main.replaceChildren(h('div', { className: 'list empty' }, h('p', {}, e.message), h('a', { href: '#/' }, 'Về danh sách dự án'))); }
 }

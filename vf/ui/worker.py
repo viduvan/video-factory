@@ -3,7 +3,7 @@
 Dừng việc = máy chủ kết thúc tiến trình này. Mọi file được ghi kiểu tạm-rồi-đổi-tên nên lượt cũ không hỏng.
 """
 from __future__ import annotations
-import json, os, queue, signal, sys, threading, traceback
+import collections, json, os, queue, re, signal, subprocess, sys, threading, traceback
 from pathlib import Path
 
 
@@ -56,6 +56,8 @@ def _story(projects: Path, job: dict, step) -> dict:
         from ..footage.nhap import nhap
         dst = projects / Path(job["dich"]).name; step(done=0, total=1, msg="Đang chép giọng, nhạc và cảnh"); note = nhap(projects / job["project"], dst)
         return {"msg": f"Đã tạo {dst.name}" + (f". {len(note)} điều cần biết: " + "; ".join(note[:6]) if note else ""), "res": {"slug": dst.name}}
+    if job["kind"] == "vf":
+        return _vf(projects / job["project"], job["viec"], step)
     s, fake, kind = Store(projects / job["project"]), os.environ.get("VF_VOICE_ENGINE") == "dummy", job["kind"]
     s._writable()
     if kind == "tai":
@@ -89,6 +91,65 @@ def _story(projects: Path, job: dict, step) -> dict:
         step(done=0, total=1, msg="Qwen3 đang soạn")
         assist.write_publish(s, llm)
     return {"msg": "Đã soạn tiêu đề, mô tả, thẻ. Hãy đọc lại trước khi dùng"}
+
+
+CMD = {("motion", "anh_mau"): [["motion", "stills"]], ("puppet", "anh_mau"): [["puppet", "check"], ["puppet", "stills"]], ("docu", "doi"): [["agents", "run"]]}
+SAY = [(r"\[(\d+)/(\d+)\] cảnh", "Vẽ cảnh"), (r"chunk (\d+)/(\d+)", "Vẽ hình"), (r"TTS done", "Đã có giọng đọc"), (r"music: ", "Đã có nhạc"), (r"▶ (\w+)", "Đội agent: "), (r"✘ (\w+) chưa đạt", "Làm lại bước "), (r"3D on", "Mở cảnh 3D")]
+
+
+def _vf(root: Path, viec: str, step) -> dict:
+    from ..config import load
+    from ..story.assist import qwen
+    if viec == "doi" and (llm := load(root / "project.yaml").llm).provider == "ollama":
+        step(done=0, total=1, msg="Đang bật Qwen3")
+        with qwen(llm):                                                 # tự bật Ollama nếu chưa chạy, xong thì tắt
+            return _command(root, viec, step)
+    return _command(root, viec, step)
+
+
+def _command(root: Path, viec: str, step) -> dict:
+    """Chạy lệnh vf trong tiến trình riêng: VRAM được trả ngay khi xong, và luôn giống hệt chạy trong terminal."""
+    from .. import release
+    from ..panel import Panel
+    p = Panel(root)
+    if viec in ("dung", "doi") and not release.versions(root) and (f := p.film()):
+        step(done=0, total=1, msg="Giữ lại phim đã dựng trước đây"); release.keep(p.proj, {"video": str(f)})
+    old = {v["n"] for v in release.versions(root)}; T = {t["id"]: t["ten"] for t in p.steps()}
+    step(done=0, total=1, msg="Đang bắt đầu")
+    for cmd in CMD.get((p.kind, viec), [["review", "pack"] if viec == "review" else ["run"]]):
+        r = subprocess.Popen([sys.executable, "-m", "vf.cli", *cmd, str(p.yaml)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace", bufsize=1,
+                             cwd=Path(__file__).resolve().parents[2], env={**os.environ, "_TYPER_STANDARD_TRACEBACK": "1", "PYTHONUNBUFFERED": "1", "TERM": "dumb"})
+        tail: collections.deque = collections.deque(maxlen=60)
+        for line in r.stdout:
+            print(line, end="", file=sys.stderr); tail.append(line.rstrip())
+            for rx, msg in SAY:
+                if m := re.search(rx, line):
+                    g = m.groups()
+                    if len(g) == 2:
+                        step(done=int(g[0]), total=int(g[1]), msg=f"{msg} {g[0]}/{g[1]}")
+                    else:
+                        step(done=0, total=1, msg=msg + (T.get(g[0], g[0]) if g else ""))
+                    break
+        if r.wait():
+            if any("InboxPending" in x for x in tail):
+                n = sum(not x["file"] for x in p._requests()); return {"msg": f"Cần {n} câu giọng từ AI Studio. Xem mục Giọng AI Studio", "res": {"can": "giong"}}
+            i = next((i for i in range(len(tail) - 1, -1, -1) if re.match(r"[\w.]*(Error|Exception|Limited|Exit)\b", tail[i])), len(tail) - 1)
+            raise RuntimeError(re.sub(r"^[\w.]*?(\w+): ", lambda m: "" if m[1] in ("ValueError", "RuntimeError", "FileNotFoundError", "FFmpegError") else m[1] + ": ", " ".join(list(tail)[i:][:4])) if tail else "Lệnh vf dừng đột ngột")
+    if viec == "anh_mau":
+        bad = (json.loads(f.read_text(encoding="utf-8")) if (f := p.out / "kiem_tra.json").exists() else {}).get("warnings", [])
+        return {"msg": f"Đã có ảnh mẫu, {len(bad)} cảnh báo" if bad else "Đã có ảnh mẫu"}
+    if viec == "review":
+        return {"msg": "Đã đo xong. Hãy xem mục Kiểm tra"}
+    new = [v["n"] for v in release.versions(root) if v["n"] not in old]; luu = f"Đã lưu bản v{max(new)}. " if new else ""
+    if viec == "doi":
+        S = p.steps(); hong = next((s for s in S if s["tt"] == "failed"), None)
+        if hong:
+            raise RuntimeError(f"{hong['ten']}: chưa đạt sau {hong['lan']} lần. " + " ".join(hong["sua"]))
+        if w := p.pending():
+            return {"msg": f"{luu}Chờ bạn duyệt: {w['ten']}", "res": {"can": "duyet"}}
+        wait = next((s for s in S if s["tt"] == "waiting_human"), None)
+        return {"msg": luu + (f"{wait['ten']}: {wait['ghi']}" if wait else "Đội agent đã xong mọi bước")}
+    return {"msg": luu or "Đã dựng xong, phim không đổi so với bản trước"}
 
 
 def _record(projects: Path, job: dict, engine, say) -> None:

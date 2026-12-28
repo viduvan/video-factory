@@ -113,3 +113,11 @@ button.w{font:inherit;padding:0 1px;border:0;border-radius:3px;background:none;w
 dialog video{display:block;width:100%;border-radius:8px;background:#000;max-height:46vh}
 @media(max-width:900px){.two.film{grid-template-columns:minmax(0,1fr)}.stick{position:static;max-height:none}.line{grid-template-columns:minmax(0,1fr);gap:4px}.line .m{flex-direction:row;gap:10px}}
 .stick .end{position:sticky;bottom:-18px;margin:0 -18px -18px;padding:12px 18px;background:var(--card);border-top:1px solid var(--line)}.play{flex:none}dialog input[type=range]{width:100%}
+.hint{display:block;font-weight:400!important;margin-top:4px}.say{font:17px/1.6 LoraV,serif;margin:2px 0 8px;overflow-wrap:anywhere}
+button.pic{display:block;width:100%;padding:0;border:0;border-radius:8px;overflow:hidden;background:var(--soft);cursor:zoom-in}button.pic+button.pic{margin-top:8px}button.pic img,button.pic video{display:block;width:100%;border-radius:8px;pointer-events:none}
+.scene video{border-radius:8px;background:#000}img.big{display:block;width:100%;border-radius:8px}dialog:has(img.big){width:min(1400px,calc(100vw - 32px))}
+.code{font:14px/1.6 "DejaVu Sans Mono",ui-monospace,monospace;min-height:66vh;tab-size:2}
+.form{max-width:620px}.form h2{margin-top:26px}.ask{margin-bottom:20px;border-color:var(--warn)}.scroll{overflow-x:auto;margin-bottom:14px}
+.todo{margin:0 0 14px;padding:0;list-style:none}.todo li{padding:8px 0;border-bottom:1px solid var(--line)}.plain{margin:6px 0 0;padding:0;list-style:none}.plain li{padding:3px 0;overflow-wrap:anywhere}
+.find{margin:14px 0}.find input{flex:1;min-width:200px}
+@media(max-width:900px){.voice{grid-template-columns:38px minmax(0,1fr)}.voice>:last-child:nth-child(3){grid-column:2}}

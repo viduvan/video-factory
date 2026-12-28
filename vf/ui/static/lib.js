@@ -73,7 +73,7 @@ export const playBtn = (url, key, label, next) => h('button', { className: 'play
 // ---------- một phim ----------
 export const cur = () => `/p/${encodeURIComponent(S.p.slug)}`;
 export const media = (rel, v = '') => `/media/${encodeURIComponent(S.p.slug)}/${rel.split('/').map(encodeURIComponent).join('/')}?v=${v}`;
-export const KIND = { tulieu: 'Phim tư liệu', truyen: 'Truyện audio' };
+export const KIND = { tulieu: 'Phim tư liệu', truyen: 'Truyện audio', docu: 'Phim docu', motion: 'Đồ hoạ chuyển động', puppet: 'Hoạt hình nhân vật' };
 export function frame(tab, body) {
   const p = S.p, voiced = p.lines.filter(x => x.tt !== 'goc'), ok = voiced.filter(x => x.tt === 'dat').length;
   document.title = `${p.title} · VF Studio`;

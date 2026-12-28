@@ -9,7 +9,7 @@ log = get("vf.ui")
 IDLE_S = 300            # giữ model 5 phút sau việc cuối
 ACTIVE = ("cho", "chay")
 # Mỗi loại việc thuộc một "làn" model. Đổi làn thì tắt tiến trình cũ để trả VRAM; làn rỗng không cần GPU.
-LANE = {"thu": "giong", "nghe_thu": "giong", "vai": "qwen", "dang": "qwen", "anh": "anh", "nhac": "nhac", "xuat": "", "xem_thu": "", "tai": "", "nhap": ""}
+LANE = {"thu": "giong", "nghe_thu": "giong", "vai": "qwen", "dang": "qwen", "anh": "anh", "nhac": "nhac", "xuat": "", "xem_thu": "", "tai": "", "nhap": "", "vf": "vf"}
 # VRAM trống tối thiểu, MB (đo 28/12/2026: VieNeu + Whisper 3 GB, Qwen3-14B 11,3 GB, FLUX.2-klein 5,5 GB, Stable Audio 3,6 GB)
 NEED_MB = {"giong": 4000, "qwen": 12000, "anh": 12000, "nhac": 4500}
 KEEPS = ("giong", "anh")                                                        # làn giữ model trong tiến trình giữa hai việc
@@ -130,10 +130,10 @@ class Queue:
                                     stderr=err, text=True, encoding="utf-8", bufsize=1, cwd=Path(__file__).resolve().parents[2],
                                     start_new_session=True)
 
-    def _room(self, lane: str) -> str:
+    def _room(self, need: int) -> str:
         """Lý do chưa nạp được model, hoặc rỗng."""
         g = None if os.environ.get("VF_VOICE_ENGINE") == "dummy" else gpu()
-        if g and g["total"] - g["used"] < NEED_MB[lane]:
+        if g and g["total"] - g["used"] < need:
             return f"Chờ GPU: chương trình khác đang dùng {g['used'] / 1024:.1f}/{g['total'] / 1024:.0f} GB"
         return ""
 
@@ -151,7 +151,7 @@ class Queue:
                 if lane and lane != self.lane:
                     self._kill()
                 alive = self.proc is not None and self.proc.poll() is None
-            why = self._room(lane) if lane and not (alive and lane in KEEPS) else ""
+            why = self._room(job.get("mb", NEED_MB.get(lane, 0))) if lane and not (alive and lane in KEEPS) else ""
             with self.cv:
                 if self.closed or job["status"] != "cho":
                     continue

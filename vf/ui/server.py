@@ -1,6 +1,6 @@
 """API của VF Studio. Chỉ phục vụ máy này; mọi logic giọng nằm ở vf/voice."""
 from __future__ import annotations
-import contextlib, re, uuid
+import contextlib, re, threading, uuid
 from pathlib import Path
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
@@ -10,10 +10,17 @@ from ..core.ffmpeg import FFmpegError, duration, has_audio
 from ..voice.files import Conflict, write_json, write_text
 from ..voice.library import Library, slugify
 from ..voice.store import Locked, Store, is_project
+from .. import scaffold
+from ..core import kho
+from ..core.log import get
+from ..panel import KINDS, Panel, kind_of
 from .jobs import Queue, gpu
+from .kho_api import router as kho_router
+from .panel_api import router as panel_router
 from .footage_api import router as footage_router
 from .story_api import router as story_router
 
+log = get("vf.ui")
 STATIC = Path(__file__).parent / "static"
 FONTS = Path(__file__).resolve().parents[1] / "motion" / "fonts"
 MEDIA = {".wav", ".mp3", ".m4a", ".ogg", ".flac", ".mp4", ".mov", ".mkv", ".webm", ".jpg", ".jpeg", ".png", ".webp", ".srt"}
@@ -43,7 +50,8 @@ brand:
 
 
 class NewProject(BaseModel):
-    kind: str = Field(pattern="^(tulieu|truyen)$")
+    kind: str = Field(pattern="^(tulieu|truyen|docu|motion|puppet)$")
+    mau: str = Field(default="general", pattern="^(general|history|3d)$")          # mẫu của motion
     title: str = Field(min_length=1, max_length=120)
     text: str = Field(default="", max_length=5_000_000)
 
@@ -131,6 +139,12 @@ def create_app(projects: Path, port: int = 8787) -> FastAPI:
 
     @contextlib.asynccontextmanager
     async def life(_):
+        def adopt():
+            try:
+                kho.adopt_all(projects)
+            except Exception:
+                log.exception("nhận tư liệu cũ vào kho")
+        threading.Thread(target=adopt, daemon=True).start()
         yield
         q.close()
     app = FastAPI(title="VF Studio", lifespan=life, docs_url=None, redoc_url=None, openapi_url=None)
@@ -177,6 +191,12 @@ def create_app(projects: Path, port: int = 8787) -> FastAPI:
         rows = []
         for d in sorted((d for d in projects.iterdir() if d.is_dir() and not d.is_symlink() and d.name[0] not in "._"),
                         key=lambda d: -d.stat().st_mtime):
+            if not is_project(d) and (k := kind_of(d)):
+                try:
+                    rows.append({"slug": d.name, "kind": k, **Panel(d).row()})
+                except Exception as e:                                   # cấu hình hỏng: vẫn mở ra sửa được
+                    rows.append({"slug": d.name, "title": d.name, "kind": k, "trang_thai": str(e)[:200]})
+                continue
             if not is_project(d):
                 rows.append({"slug": d.name, "title": d.name, "kind": "khac"}); continue
             try:
@@ -194,7 +214,10 @@ def create_app(projects: Path, port: int = 8787) -> FastAPI:
         base = slugify(b.title) or "phim"; slug, n = base, 2
         while (projects / slug).exists():
             slug, n = f"{base}_{n}", n + 1
-        d = projects / slug; d.mkdir()
+        d = projects / slug
+        if b.kind in KINDS:
+            scaffold.create(b.kind, d, b.title.strip()[:100], b.mau); return {"slug": slug}
+        d.mkdir()
         write_json(d / "studio.json", {"ten": b.title.strip(), "loai": b.kind})
         if b.kind == "truyen":
             write_text(d / "input/truyen.txt", b.text)
@@ -208,6 +231,8 @@ def create_app(projects: Path, port: int = 8787) -> FastAPI:
 
     @app.get("/api/p/{slug}")
     def project(slug: str):
+        if (d := projects / slug).parent == projects and not d.is_symlink() and slug[0] not in "._" and kind_of(d):
+            return {"slug": slug, "title": slug, "kind": kind_of(d), "lines": [], "panel": True}        # chi tiết ở /vf
         return {**store(slug).view(), "busy": sorted(q.busy_ids(slug))}
 
     @app.put("/api/p/{slug}/lines")
@@ -291,6 +316,8 @@ def create_app(projects: Path, port: int = 8787) -> FastAPI:
 
     app.include_router(story_router(store, q, save_upload))
     app.include_router(footage_router(projects, store, q, save_upload))
+    app.include_router(panel_router(projects, q, save_upload))
+    app.include_router(kho_router(projects, store))
 
     # ---------- hàng đợi ----------
     @app.post("/api/jobs/{jid}/stop")
