@@ -190,6 +190,15 @@ footage_app = typer.Typer(help="Phim tư liệu: lời đọc + phim.json + gi�
 app.add_typer(footage_app, name="footage")
 
 
+@footage_app.command("nhap")
+def footage_import(src: Path = typer.Argument(..., help="phim cũ có cong_cu/kich_hinh.py"), dest: Path = typer.Argument(..., help="thư mục mới")):
+    """Nạp phim làm bằng script riêng sang phim.json; không ghi gì vào thư mục cũ."""
+    from .footage.nhap import nhap
+    for x in nhap(src, dest):
+        typer.echo("- " + x)
+    typer.echo(f"Đã nạp vào {dest}")
+
+
 @footage_app.command("moc")
 def footage_check(folder: Path = typer.Argument(...)):
     """Tính mốc và liệt kê chỗ cần sửa, không dựng hình."""
