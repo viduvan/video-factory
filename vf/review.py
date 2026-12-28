@@ -67,7 +67,7 @@ def pack(project: Path, every: float | None = None, asr: bool = True) -> Path:
     if rv.exists():
         shutil.rmtree(rv)
     (rv / "frames").mkdir(parents=True)
-    videos = sorted(p for p in out.glob("*.mp4") if not p.name.startswith(("_", "bg")))
+    videos = sorted(p for p in out.glob("*.mp4") if not p.name.startswith(("_", "bg", "video_noaudio")))
     info: dict = {"project": proj.name, "type": proj.type, "videos": {}, "texts": {}}
 
     # texts the reviewers need

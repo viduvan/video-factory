@@ -226,7 +226,7 @@ class Kho:
         for j in sorted((root / "ban_xuat").glob("v*.json")):
             with contextlib.suppress(ValueError, KeyError, OSError):
                 x = json.loads(j.read_text(encoding="utf-8")); me.note("phim", root / x["file"], x["ten"], x.get("luc") or at(j), giay=x.get("giay"), n=x["n"]); n += 1
-        for f in [*root.glob("*ban_chot*.mp4"), *(p for p in (root / "out").glob("*.mp4") if not p.name.startswith(("_", "bg", "video_noaudio")))]:
+        for f in [*root.glob("*ban_chot*.mp4"), *(p for p in (root / "out").glob("*.mp4") if not any((root / "ban_xuat").glob("v*.json")) and not p.name.startswith(("_", "bg", "video_noaudio")))]:
             me.note("phim", f, f"{root.name}: {f.stem}", at(f)); n += 1
         with self._db() as db:
             db.execute("INSERT OR IGNORE INTO nap VALUES(?,?)", (root.name, time.strftime("%Y-%m-%d %H:%M:%S")))

@@ -219,6 +219,8 @@ def run_motion(proj: Project, stages: set[str] | None = None) -> dict:
                                                    "spans": [[x["s"] + (0.5 if i else 0), x["e"] - 0.4] for i, x in enumerate(tl)]}),
                                        encoding="utf-8")
     if stages == {"stills"}:
+        for f in (out / "stills").glob("still_*.jpg"):             # shots of an older script
+            f.unlink()
         st = render_frames(html, out / "stills", times=still_times(script, data))
         return {"stills": [str(p) for p in st], "seconds": total}
 

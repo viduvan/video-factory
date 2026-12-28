@@ -50,9 +50,10 @@ def test_old_cache_is_adopted_once_without_touching_the_film(tmp_path):
     svc = TTSService(TTSCfg(narrator=VoiceCfg(provider="dummy")), Kho(tmp_path / "khac")); r = svc.render_one(Line("a", "Xin chào các bạn."))
     old = c / "tts" / r.wav.name; old.write_bytes(r.wav.read_bytes()); (c / "tts_raw/x.wav").write_bytes(b"1"); (c / "llm/h1.txt").write_text("đáp"); (c / "tts/tam_x.wav").write_bytes(b"1")
     (d / "ban_xuat").mkdir(); make_clip(d / "ban_xuat/v1_a.mp4", "red", 1); (d / "ban_xuat/v1_a.json").write_text(json.dumps({"n": 1, "ten": "A", "file": "ban_xuat/v1_a.mp4"}))
+    (d / "out").mkdir(); (d / "out/a.mp4").write_bytes(b"1")                                        # đã có bản lưu: không liệt kê bản trong out/ nữa
     before = sorted((str(p), p.stat().st_mtime_ns) for p in d.rglob("*")); k = kho.of(d)
     assert k.root == tmp_path / "_kho" and before == sorted((str(p), p.stat().st_mtime_ns) for p in d.rglob("*"))
-    assert k.text("llm", "h1") == "đáp" and k.sizes()["tts"]["n"] == 1 and k.find(["phim"])[1][0]["mo_ta"] == "A" and k.adopt(d) == 0
+    assert k.text("llm", "h1") == "đáp" and k.sizes()["tts"]["n"] == 1 and [x["mo_ta"] for x in k.find(["phim"])[1]] == ["A"] and k.adopt(d) == 0
     got = TTSService(TTSCfg(narrator=VoiceCfg(provider="dummy")), k).render_one(Line("a", "Xin chào các bạn."))
     assert os.path.samefile(got.wav, old) and k.find(["tts"], "chao cac ban")[0] == 1                # dùng lại, có mô tả, không tốn thêm đĩa
 

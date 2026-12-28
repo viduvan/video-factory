@@ -108,7 +108,9 @@ def check(proj: Project) -> dict:
         table.append(f"cảnh {s['k']:3d}  {sp.get('kind', 'wide'):8s} {sp.get('set', ''):8s} {s['t0']:6.1f}-{s['t1']:6.1f}s  câu {r}")
     words = sum(len(s["text"].split()) for s in tl.S.values())
     table.append(f"{len(tl.S)} câu, {words} tiếng, {len(tl.shots)} cảnh, ước {tl.duration / 60:.1f} phút")
-    return {"table": table, "warnings": lint(story, tl, proj.p(proj.puppet.sources).exists()), "seconds": tl.duration}
+    r = {"table": table, "warnings": lint(story, tl, proj.p(proj.puppet.sources).exists()), "seconds": tl.duration}
+    (proj.p(proj.out_dir) / "kiem_tra.json").write_text(json.dumps(r, ensure_ascii=False, indent=1), encoding="utf-8")
+    return r
 
 
 def stills(proj: Project, fracs=(0.5,)) -> list[str]:
@@ -116,6 +118,8 @@ def stills(proj: Project, fracs=(0.5,)) -> list[str]:
     from . import vn
     vn.set_brand(proj.brand.watermark_text, proj.brand.watermark_opacity)
     d, _ = _draft(proj); render._G.clear()
+    for f in (d / "work").glob("sheet_*.jpg"):                  # sheets of an older, longer story
+        f.unlink()
     return render.stills(str(d), None, list(fracs))
 
 
