@@ -133,7 +133,7 @@ class PuppetCfg(BaseModel):
 
 class Project(BaseModel):
     name: str
-    type: Literal["story", "docu", "motion", "puppet"]
+    type: Literal["story", "docu", "motion", "puppet", "footage"]
     out_dir: str = "out"
     cache_dir: str = ".vfcache"
     tts: TTSCfg = TTSCfg()
