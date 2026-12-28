@@ -152,11 +152,13 @@ def compose(store: Store, mood: str, extra: str, count: int, engine: str, say=la
         seed = random.randrange(1, 10 ** 6); rel = f"nhac/tao_{mood if mood in gen.MOOD_PROMPTS else 'rieng'}_{seed}.wav"
         tmp = store.root / "nhac" / f".tam_{seed}.wav"; tmp.parent.mkdir(exist_ok=True)
         try:
-            gen.gen_music(prompt, 5 if engine == "dummy" else 118, tmp, engine, seed)
+            gen.gen_music(prompt, 12 if engine == "dummy" else 118, tmp, engine, seed)
             F.copy(tmp, store.root / rel)
         finally:
             tmp.unlink(missing_ok=True)
         out.append(rel)
+        if store.kind != "truyen":                               # phim tư liệu: người dùng tự đặt nhạc vào chương
+            continue
         cur = studio.settings(store)["nhac"]["files"]
         studio.save_settings(store, {"nhac": {"files": cur + [rel]}})
     return out
@@ -165,11 +167,11 @@ def compose(store: Store, mood: str, extra: str, count: int, engine: str, say=la
 # ---------- đăng ----------
 def write_publish(store: Store, llm: LLM) -> dict:
     from ..agents.story_agents import PublisherAgent
-    text = "\n".join(x["t"] for x in store.lines())
+    text, phim = "\n".join(x["t"] for x in store.lines() if x["t"]), store.kind == "tulieu"
     if len(text) > 9000:                                   # đầu, giữa, cuối: để mô tả đúng cả kết truyện
         m = len(text) // 2; text = f"{text[:4000]}\n…\n{text[m - 1000:m + 1000]}\n…\n{text[-3000:]}"
-    res = llm.chat_json(PublisherAgent.SYS, f"Tên truyện: {store.title}\nCác chương: {list(store.chapters(store.lines()).values())[:60]}\nTruyện:\n{text}\n\n"
-                        "Chỉ nêu điều có trong truyện. Không gọi là chuyện có thật nếu truyện không nói vậy. Không tiết lộ kết truyện. Không ghi giọng đọc là người thật.")
+    res = llm.chat_json(PublisherAgent.SYS, f"{'Tên phim tư liệu' if phim else 'Tên truyện'}: {store.title}\nCác chương: {list(store.chapters(store.lines()).values())[:60]}\n{'Lời đọc' if phim else 'Truyện'}:\n{text}\n\n" +
+                        ("Chỉ nêu dữ kiện, tên riêng, con số có trong lời đọc. Không giật tít." if phim else "Chỉ nêu điều có trong truyện. Không gọi là chuyện có thật nếu truyện không nói vậy. Không tiết lộ kết truyện. Không ghi giọng đọc là người thật."))
     if not isinstance(res, dict) or not isinstance(res.get("title"), str):
         raise ValueError("Qwen3 trả lời không đúng mẫu, hãy thử lại")
     strs = lambda v: [x for x in v if isinstance(x, str)] if isinstance(v, list) else []

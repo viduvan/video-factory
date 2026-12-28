@@ -3,7 +3,7 @@
 Mọi thứ nằm trong thư mục truyện: dung.json (cài đặt), nhac/, nen/, hinh/ (ảnh theo chương), dang.json, ban_xuat/.
 """
 from __future__ import annotations
-import re, shutil, subprocess, tempfile, time
+import os, re, shutil, subprocess, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import numpy as np
@@ -220,17 +220,19 @@ def background(store: Store, cfg: dict, starts: dict[int, float], total: float, 
 
 
 # ---------- đo ----------
-def measure(media: Path, cues: list[Cue], voice_s: float, diem: list[float], lang: float = 4) -> list[dict]:
+def measure(media: Path, cues: list[Cue], voice_s: float, diem: list[float], lang: float = 4, luc: list[float] | None = None) -> list[dict]:
+    """luc: giây bắt đầu của từng câu trong diem. Mục chưa đạt có "cho": [[giây, điều cần xem]] để bấm vào là tới chỗ đó."""
     from ..review import _ebur, _silences
-    e, hush = _ebur(media), max([b - a for a, b in _silences(media, -50, 1.5)], default=0.0)
-    over = sum(a.end > b.start + 0.01 for a, b in zip(cues, cues[1:]))
+    e, quiet = _ebur(media), _silences(media, -50, 1.5); hush = max([b - a for a, b in quiet], default=0.0)
+    chong = [[b.start, b.text[:60]] for a, b in zip(cues, cues[1:]) if a.end > b.start + 0.01]; over = len(chong)
     gap, low = abs(duration(media) - voice_s), sum(d < PASS for d in diem)
     I, tp = e["integrated_lufs"], e["true_peak_dbfs"]
     f = lambda x, n=1: "không đo được" if x is None else f"{x:.{n}f}".replace(".", ",")
-    row = lambda ten, ok, val, can: {"ten": ten, "ok": bool(ok), "gia_tri": val, "can": can}
+    row = lambda ten, ok, val, can, cho=(): {"ten": ten, "ok": bool(ok), "gia_tri": val, "can": can, **({"cho": [[round(max(0, t), 2), s] for t, s in cho][:50]} if not ok and cho else {})}
+    thap = [[t, f"khớp {f(d, 2)}"] for t, d in zip(luc or [], diem) if d < PASS]
     return [row("Độ to", I is not None and abs(I + 16) <= 1.5, f(I) + " LUFS", "-16 ± 1,5"), row("Đỉnh âm thanh", tp is not None and tp <= -1, f(tp) + " dBFS", "≤ -1"),
-            row("Khoảng lặng dài nhất", hush <= lang, f(hush) + " giây" if hush else "dưới 1,5 giây", f"≤ {lang:g} giây"), row("Khớp lời đọc", not low, f"trung bình {f(float(np.mean(diem)), 2)}, {low} câu dưới 0,85", "mọi câu ≥ 0,85"),
-            row("Phụ đề", not over, f"{over} chỗ chồng nhau", "không chồng"), row("Độ dài hình và tiếng", gap <= 1, f"lệch {f(gap, 2)} giây", "≤ 1 giây")]
+            row("Khoảng lặng dài nhất", hush <= lang, f(hush) + " giây" if hush else "dưới 1,5 giây", f"≤ {lang:g} giây", [[a, f"lặng {f(b - a)} giây"] for a, b in quiet if b - a > lang]), row("Khớp lời đọc", not low, f"trung bình {f(float(np.mean(diem)), 2)}, {low} câu dưới 0,85", "mọi câu ≥ 0,85", thap),
+            row("Phụ đề", not over, f"{over} chỗ chồng nhau", "không chồng", chong), row("Độ dài hình và tiếng", gap <= 1, f"lệch {f(gap, 2)} giây", "≤ 1 giây")]
 
 
 # ---------- xuất ----------
@@ -295,7 +297,7 @@ def export(store: Store, chs: list[int] | None = None, name: str = "", kind: str
             return {"file": "ban_xuat/xem_thu.mp4"}
         step(4, "Đo chất lượng")
         diem = [store.current(x["id"]).get("diem", 0) for x, _ in pick]
-        do = measure(film, subs, total, diem)
+        do = measure(film, subs, total, diem, luc=[c.start for c in cues])
         return release.add(store.root, name or store.title, film, srt, {
             "loai": kind, "chuong": list(starts), "moc": [[round(t, 2), names[c]] for c, t in starts.items()], "giay": round(total, 1), "do": do,
             "ai": {"anh": cfg["nen"]["kieu"] == "ve" and kind == "video", "nhac": bool(bed) and any(Path(f).name.startswith("tao_") for f in cfg["nhac"]["files"])}})
@@ -322,8 +324,14 @@ def publish_text(store: Store, n: int) -> dict:
         raise ValueError("Không có bản xuất này")
     d = publish_info(store); ch = P.chapters([(t, c) for t, c in v["moc"]])
     what = ["Giọng đọc"] + (["ảnh minh hoạ"] if v["ai"]["anh"] else []) + (["nhạc nền"] if v["ai"]["nhac"] else [])
+    link: dict[str, str] = {}
+    if store.kind == "tulieu":                                                     # ghi công mọi nguồn hình đã dùng
+        for s in F.read_json(store.root / "phim.json", {}).get("nguon", {}).values():
+            if s.get("ghi"):
+                link.setdefault(s["ghi"], (s.get("yt") or {}).get("link", ""))
+    src = "\n".join(["NGUỒN HÌNH"] + [f"{g}: {u}" if u else g for g, u in link.items()]) if link else ""
     note = (" và ".join([", ".join(what[:-1]), what[-1]]) if len(what) > 1 else what[0]) + " trong video được tạo bằng AI."
-    parts = [d["description"].strip(), "\n".join(["NỘI DUNG"] + [f"{P.ts(t)} {c}" for t, c in ch]) if ch else "", note, " ".join("#" + h for h in d["hashtags"] if h)]
+    parts = [d["description"].strip(), "\n".join(["NỘI DUNG"] + [f"{P.ts(t)} {c}" for t, c in ch]) if ch else "", src, note, " ".join("#" + h for h in d["hashtags"] if h)]
     return {"title": d["title"], "description": "\n\n".join(x for x in parts if x), "tags": ", ".join(d["tags"])}
 
 
@@ -332,17 +340,31 @@ def lock_version(store: Store, n: int) -> None:
     v = next((x for x in versions(store) if x["n"] == n), None)
     if v is None:
         raise ValueError("Không có bản xuất này")
+    if store.kind == "tulieu" and not v.get("ca_phim"):
+        raise ValueError("Chỉ chốt được bản xuất cả phim")
     bad = [x["ten"] for x in v["do"] if not x["ok"]]
     if bad:
         raise ValueError("Bản này chưa đạt: " + ", ".join(bad))
     F.write_json(store.root / "studio.json", {**store.info, "ten": store.title, "chot": {"n": n, "luc": time.strftime("%Y-%m-%d %H:%M")}})
 
 
+def _copy(a: str, b: str) -> str:
+    """Phim nguồn nặng và không bao giờ bị sửa tại chỗ: nối tới cùng dữ liệu trên đĩa thay vì chép."""
+    if Path(a).suffix.lower() in VIDEO:
+        try:
+            os.link(a, b); return b
+        except OSError:                                                              # khác ổ đĩa hoặc hệ file không hỗ trợ
+            pass
+    return shutil.copy2(a, b)
+
+
 def duplicate(store: Store) -> str:
+    if store.kind == "tulieu" and not (store.root / "phim.json").exists():
+        raise ValueError("Phim này làm bằng script riêng. Hãy dùng “Chuyển sang VF Studio”")
     base = store.root.name[:40] + "_ban_sao"; dst, k = store.root.with_name(base), 2
     while dst.exists():
         dst, k = store.root.with_name(f"{base}_{k}"), k + 1
-    shutil.copytree(store.root, dst, ignore=shutil.ignore_patterns("ban_xuat", ".vfui", ".vfcache", "out", "*ban_chot*"))
+    shutil.copytree(store.root, dst, copy_function=_copy, ignore=shutil.ignore_patterns("ban_xuat", ".vfui", ".vfcache", "out", "*ban_chot*", ".tam_*"))
     info = {k: v for k, v in store.info.items() if k != "chot"}
-    F.write_json(dst / "studio.json", {**info, "ten": f"{store.title} (bản sao)", "loai": "truyen"})
+    F.write_json(dst / "studio.json", {**info, "ten": f"{store.title} (bản sao)", "loai": store.kind})
     return dst.name
