@@ -3,7 +3,7 @@ from __future__ import annotations
 import re, subprocess
 from pathlib import Path
 from .. import release
-from ..core.cache import key
+from ..core.kho import key
 from ..core.ffmpeg import FFmpegError
 from ..motion import STYLES_DIR
 from ..voice import files as F
@@ -279,9 +279,8 @@ def frame(store: Store, k: str, giay: float, cat: str = "", goc: bool = False) -
     img = f.suffix.lower() in IMAGE; st = f.stat(); c = key("khung1", str(f), st.st_mtime_ns, st.st_size, 0 if img else round(giay, 2), cat); out = cache.path("khung", c, "jpg")
     if not cache.has("khung", c, "jpg"):
         ss = [] if img else ["-ss", str(max(0, min(giay, hinh.info(f)[2] - .2)))]
-        with F.temp_beside(out) as tmp:
+        with cache.make("khung", c, "jpg", f"{n.get('ten') or k} @{giay:.1f} s") as tmp:
             r = subprocess.run(["ffmpeg", "-y", "-v", "error", *ss, "-i", str(f), "-frames:v", "1", "-vf", (f"crop={cat}," if cat else "") + "scale=640:-2", "-q:v", "4", str(tmp)], capture_output=True, text=True)
             if r.returncode or not tmp.stat().st_size:
                 raise FFmpegError(r.stderr[-300:])
-            tmp.replace(out)
     return out

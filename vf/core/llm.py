@@ -72,14 +72,10 @@ class CachedLLM(LLM):
         self.inner, self.cache, self.salt = inner, cache, salt
 
     def chat(self, system, user, json_mode=False, temperature=0.4):
-        from .cache import key
+        from .kho import key
         k = key("llm", self.salt, system, user, json_mode, temperature)
-        p = self.cache.path("llm", k, "txt")
-        if p.exists():
-            return p.read_text(encoding="utf-8")
-        out = self.inner.chat(system, user, json_mode, temperature)
-        p.write_text(out, encoding="utf-8")
-        return out
+        old = self.cache.text("llm", k)
+        return old if old is not None else self.cache.put_text("llm", k, self.inner.chat(system, user, json_mode, temperature), user, may=self.salt)
 
     def unload(self):
         getattr(self.inner, "unload", lambda: None)()

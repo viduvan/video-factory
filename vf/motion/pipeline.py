@@ -3,7 +3,7 @@ from __future__ import annotations
 import hashlib, json, subprocess, unicodedata
 from pathlib import Path
 from ..config import Project
-from ..core.cache import Cache
+from ..core import kho
 from ..core.tts import TTSService, Line
 from ..core import audio as A, publish as P
 from ..core.ffmpeg import run, duration
@@ -206,7 +206,7 @@ def render_frames(html: Path, out_dir: Path, fps: int = 30, chunk: int = 300, ti
 def run_motion(proj: Project, stages: set[str] | None = None) -> dict:
     mc = proj.motion
     out = proj.p(proj.out_dir); out.mkdir(parents=True, exist_ok=True)
-    cache = Cache(proj.p(proj.cache_dir))
+    cache = kho.of(proj.root)
     script = MotionScript.model_validate_json(proj.p(mc.script).read_text(encoding="utf-8"))
     style = script.style or mc.style
     lines = [Line(f"m{i:02d}", s.narration, "narrator", 0) for i, s in enumerate(script.scenes)]

@@ -16,6 +16,11 @@ def inbox_dir(req: TTSRequest) -> Path:
     return Path(req.inbox or req.extra.get("inbox") or os.environ.get("VF_TTS_INBOX", "tts_inbox"))
 
 
+def inbox_file(req: TTSRequest) -> Path | None:
+    d = inbox_dir(req)
+    return next((f for ext in EXTS if (f := d / f"{req.line_id}{ext}").exists() and f.stat().st_size > 2000), None)
+
+
 @register
 class InboxTTS(TTSProvider):
     name = "aistudio"
@@ -25,15 +30,13 @@ class InboxTTS(TTSProvider):
 
     def synthesize(self, req: TTSRequest, out_wav: Path) -> None:
         d = inbox_dir(req); d.mkdir(parents=True, exist_ok=True)
-        for ext in EXTS:
-            f = d / f"{req.line_id}{ext}"
-            if f.exists() and f.stat().st_size > 2000:
-                if ext == ".wav" and req.speed == 1.0:
-                    shutil.copy(f, out_wav)
-                else:
-                    from ...ffmpeg import run
-                    run(["-i", f] + (["-af", f"atempo={req.speed}"] if req.speed != 1.0 else []) + [out_wav])
-                return
+        if f := inbox_file(req):
+            if f.suffix == ".wav" and req.speed == 1.0:
+                shutil.copy(f, out_wav)
+            else:
+                from ...ffmpeg import run
+                run(["-i", f] + (["-af", f"atempo={req.speed}"] if req.speed != 1.0 else []) + [out_wav])
+            return
         with _lock:
             man = d / "_requests.jsonl"
             have = set()

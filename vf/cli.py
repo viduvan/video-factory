@@ -27,14 +27,18 @@ def run(project: Path = typer.Argument(..., help="path/to/project.yaml"),
         from .footage.dung import run_footage as go
     else:
         from .docu.pipeline import run_docu as go
-    typer.echo(json.dumps(go(proj, stages), ensure_ascii=False, indent=2))
+    res = go(proj, stages)
+    if proj.type != "footage" and not stages:
+        from .release import keep
+        res["ban_xuat"] = [x["file"] for x in keep(proj, res)]
+    typer.echo(json.dumps(res, ensure_ascii=False, indent=2))
 
 
 @app.command()
 def init(kind: str = typer.Argument(..., help="story | docu"), dest: Path = typer.Argument(...)):
     """Scaffold a new project folder from the bundled example."""
     src = Path(__file__).resolve().parent.parent / "examples" / f"{kind}_demo"
-    shutil.copytree(src, dest, ignore=shutil.ignore_patterns("out", ".vfcache"))
+    shutil.copytree(src, dest, ignore=shutil.ignore_patterns("out", ".vfcache", "ban_xuat"))
     typer.echo(f"created {dest}")
 
 
@@ -69,8 +73,13 @@ def agents_run(project: Path, auto_approve: bool = typer.Option(False, help="ski
     """Run the plan; stops at a human gate (then use `vf agents approve/reject` and run again – cached)."""
     require()
     from .agents.runner import build
-    res = build(project, auto_approve=auto_approve).run()
+    orc = build(project, auto_approve=auto_approve); res = orc.run()
     typer.echo(json.dumps(res, ensure_ascii=False, indent=2))
+    if (e := orc.ctx.reports.get("edit")) and e.ok and not e.wait:
+        from .release import keep
+        proj = config.load(project)
+        for x in keep(proj, e.artifacts):
+            typer.echo(f"Đã lưu bản xuất {x['file']}")
     pend = config.load(project)
     p = pend.p(pend.out_dir) / "pending_approval.json"
     if any("waiting_human" in v for v in res.values()) and p.exists():
@@ -120,7 +129,7 @@ app.add_typer(puppet_app, name="puppet")
 def puppet_new(dest: Path):
     """Tạo dự án mới từ mẫu examples/puppet_demo."""
     src = Path(__file__).resolve().parent.parent / "examples" / "puppet_demo"
-    shutil.copytree(src, dest, ignore=shutil.ignore_patterns("out", ".vfcache"))
+    shutil.copytree(src, dest, ignore=shutil.ignore_patterns("out", ".vfcache", "ban_xuat"))
     typer.echo(f"đã tạo {dest} – sửa sources.md, script.txt, story.json rồi: vf puppet check {dest}/project.yaml")
 
 
@@ -167,7 +176,7 @@ def motion_new(dest: Path, style: str = "", title: str = "Video mới", template
     import re, shutil
     src = Path(__file__).resolve().parent.parent / "examples" / {"general": "motion_demo", "history": "history_demo", "3d": "bach_dang_3d"}[template]
     style = style or {"history": "history-archive", "3d": "history-lacquer"}.get(template, "edu-navy")
-    shutil.copytree(src, dest, ignore=shutil.ignore_patterns("out", ".vfcache", "tts_inbox"))
+    shutil.copytree(src, dest, ignore=shutil.ignore_patterns("out", ".vfcache", "ban_xuat", "tts_inbox"))
     y = (dest / "project.yaml").read_text(encoding="utf-8")
     y = re.sub(r"style: [a-z-]+", f"style: {style}", y, count=1)
     y = re.sub(r"^name: .*$", f"name: {dest.name}", y, count=1, flags=re.M)

@@ -4,7 +4,7 @@ import json, subprocess
 from pathlib import Path
 import numpy as np
 from ..config import Project
-from ..core.cache import Cache
+from ..core import kho
 from ..core.tts import TTSService, Line
 from ..core import audio as A, subs as S, publish as P
 from ..core.audio import Cue
@@ -50,7 +50,7 @@ def _ramp_mask(n: int, spans: list[tuple[float, float]], low: float, ramp: float
 def run_docu(proj: Project, stages: set[str] | None = None) -> dict:
     dc = proj.docu
     out = proj.p(proj.out_dir); out.mkdir(parents=True, exist_ok=True)
-    cache = Cache(proj.p(proj.cache_dir))
+    cache = kho.of(proj.root)
     script = Script.model_validate_json(proj.p(dc.scenes).read_text(encoding="utf-8"))
     export_prompts(script, out / "veo_prompts.txt")
     if stages == {"prompts"}:
@@ -65,9 +65,12 @@ def run_docu(proj: Project, stages: set[str] | None = None) -> dict:
         src = prov.get(script, sc, clips_dir)
         n = R.normalize(src, v, cache, keep_audio=True)
         if sc.trim:
-            t = cache.path("trim", f"{sc.id}_{sc.trim[0]}_{sc.trim[1]}", "mp4")
-            run(["-ss", sc.trim[0], "-to", sc.trim[1], "-i", n, "-c:v", "libx264", "-crf", v.crf, "-preset", v.preset,
-                 "-c:a", "aac", t]); n = t
+            k = kho.key("trim", n.name, sc.trim)
+            if not cache.has("trim", k, "mp4"):
+                with cache.make("trim", k, "mp4", f"{sc.id} {sc.trim[0]}–{sc.trim[1]} s") as t:
+                    run(["-ss", sc.trim[0], "-to", sc.trim[1], "-i", n, "-c:v", "libx264", "-crf", v.crf, "-preset", v.preset,
+                         "-c:a", "aac", t])
+            n = cache.path("trim", k, "mp4")
         tr = (sc.transition or dc.default_transition) if i else "fade:0"
         name, _, d = tr.partition(":")
         td = 0.04 if name == "cut" else float(d or 0.8)

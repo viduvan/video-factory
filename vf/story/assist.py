@@ -3,7 +3,7 @@ from __future__ import annotations
 import contextlib, json, os, random, re, shutil, subprocess, time, urllib.request
 from pathlib import Path
 from ..core import gen
-from ..core.cache import Cache
+from ..core import kho
 from ..core.llm import LLM, OllamaLLM
 from ..voice import files as F
 from ..voice.store import Store
@@ -133,7 +133,7 @@ def suggest_prompts(store: Store, llm: LLM, chs: list[int], say=lambda **k: None
 
 
 def draw(store: Store, chs: list[int], engine: str, redo: bool, say=lambda **k: None) -> None:
-    cache = Cache(store.proj.p(store.proj.cache_dir))
+    cache = kho.of(store.root)
     for k, c in enumerate(chs):
         say(done=k, total=len(chs), msg="Đang vẽ ảnh")
         d = studio.pictures(store); p = d["ch"][str(c)]
@@ -153,7 +153,7 @@ def compose(store: Store, mood: str, extra: str, count: int, engine: str, say=la
         tmp = store.root / "nhac" / f".tam_{seed}.wav"; tmp.parent.mkdir(exist_ok=True)
         try:
             gen.gen_music(prompt, 12 if engine == "dummy" else 118, tmp, engine, seed)
-            F.copy(tmp, store.root / rel)
+            F.copy(tmp, store.root / rel); kho.of(store.root).note("music", store.root / rel, prompt, may=engine, seed=seed)
         finally:
             tmp.unlink(missing_ok=True)
         out.append(rel)

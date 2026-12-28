@@ -5,7 +5,8 @@ from pathlib import Path
 import numpy as np
 from ..config import Project
 from ..core import audio as A, publish as P, subs
-from ..core.cache import Cache
+from ..core import kho
+from ..core.kho import Kho
 from ..core.ffmpeg import duration, run
 from ..core.log import get
 from ..core.textnorm import normalize_vi
@@ -146,7 +147,7 @@ def _render_shots(render, d: Path, cfg, brand):
         raise RuntimeError("còn cảnh chưa dựng xong")
 
 
-def _sound(proj: Project, d: Path, out: Path, total: float, cache: Cache) -> Path:
+def _sound(proj: Project, d: Path, out: Path, total: float, cache: Kho) -> Path:
     from engine import audio as E
     import soundfile as sf
     E.build(str(d), proj.puppet.mood); work = d / "work"
@@ -169,7 +170,7 @@ def run_puppet(proj: Project, stages: set[str] | None = None) -> dict:
     if stages == {"stills"}:
         return {"stills": stills(proj)}
     cfg = proj.puppet; out = proj.p(proj.out_dir); out.mkdir(parents=True, exist_ok=True)
-    cache = Cache(proj.p(proj.cache_dir)); render = bridge.load(cfg.res)
+    cache = kho.of(proj.root); render = bridge.load(cfg.res)
     from . import vn
     from engine.timing import norm
     brand = (proj.brand.watermark_text, proj.brand.watermark_opacity); vn.set_brand(*brand)

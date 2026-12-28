@@ -3,10 +3,10 @@
 mau.js khai báo CANH = {tên: (l, k) => html}: l là giây từ đầu cảnh, k("cụm từ") là giây cụm từ đó được đọc.
 """
 from __future__ import annotations
-import json, re
+import json, re, shutil, tempfile
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-from ..core.cache import Cache, key
+from ..core.kho import Kho, key
 from ..motion import STYLES_DIR
 from ..motion.pipeline import FONTS_DIR, build_data, build_html, render_frames
 from ..motion.schema import MotionScript
@@ -96,6 +96,22 @@ def _when(t: str, w: list, tu: str, end: float) -> float | None:
 
 
 # ---------- cảnh mẫu ----------
+def _words(src: dict) -> str:
+    """Chữ có trong cảnh mẫu, để tìm lại trong kho."""
+    out: list[str] = []
+    def walk(v):
+        if isinstance(v, dict):
+            for a, b in v.items():
+                if a not in ("kw", "icon", "bounds"):
+                    walk(b)
+        elif isinstance(v, list):
+            for b in v:
+                walk(b)
+        elif isinstance(v, str):
+            out.append(v)
+    walk(src["canh"].get("data")); return " · ".join([src.get("ten") or "", *out]).strip(" ·")
+
+
 def _page(film, src: dict, t: str, w: list, n: int, fps: int, out: Path) -> Path:
     c, L = src["canh"], n / fps; v = max(0.0, min((z for _, z in w if z >= 0), default=.3))
     T = {"s": 0, "e": (n - .5) / fps, "v": round(v, 3), "vd": round(max(.5, min(L, (w[-1][1] + .4) if w else L) - v), 3)}
@@ -108,33 +124,33 @@ def _page(film, src: dict, t: str, w: list, n: int, fps: int, out: Path) -> Path
     return build_html(build_data(s, [T], [], film.root, at), Path(style).name, out)
 
 
-def clip(film, m: dict, s: dict, cache: Cache) -> Path:
+def clip(film, m: dict, s: dict, cache: Kho) -> Path:
     """Dựng cảnh mẫu dài đúng b - a khung."""
     fps, n = film.d["nhip"]["fps"], s["b"] - s["a"]; t, w = spoken(m, s["a"] / fps, s["b"] / fps); src = film.d["nguon"][s["nguon"]]
-    k = key("dohoa1", src["canh"], src.get("kieu"), film.d.get("kieu_do_hoa"), t, w, n, fps); d = cache.path("do_hoa", k, "d").with_suffix("")
-    got = sorted(d.glob("*_000.mp4"))
-    if not any(".tmp" not in p.name for p in got):
-        got = render_frames(_page(film, src, t, w, n, fps, d / "trang.html"), d, fps, chunk=10 ** 6)
-    return [p for p in got if ".tmp" not in p.name][0]
+    k = key("dohoa1", src["canh"], src.get("kieu"), film.d.get("kieu_do_hoa"), t, w, n, fps)
+    if not cache.has("do_hoa", k, "mp4"):
+        with cache.make("do_hoa", k, "mp4", _words(src), mau=src["canh"]["type"], cau=s["id"]) as tmp, tempfile.TemporaryDirectory() as d:
+            shutil.copyfile(render_frames(_page(film, src, t, w, n, fps, Path(d) / "trang.html"), Path(d), fps, chunk=10 ** 6)[0], tmp)
+    return cache.path("do_hoa", k, "mp4")
 
 
-def still(film, src: dict, cache: Cache) -> Path:
+def still(film, src: dict, cache: Kho) -> Path:
     """Một ảnh lúc mọi ý đã hiện, để xem thử khi chưa gắn vào câu nào."""
     k = key("dohoa_anh1", src["canh"], src.get("kieu"), film.d.get("kieu_do_hoa")); out = cache.path("khung", k, "jpg")
     if not cache.has("khung", k, "jpg"):
-        d = cache.path("do_hoa", k, "d").with_suffix(""); page = _page(film, src, "", [], 240, 24, d / "trang.html")
-        render_frames(page, d, 24, times=[8.8])[0].replace(out)
+        with cache.make("khung", k, "jpg", _words(src)) as tmp, tempfile.TemporaryDirectory() as d:
+            shutil.copyfile(render_frames(_page(film, src, "", [], 240, 24, Path(d) / "trang.html"), Path(d), 24, times=[8.8])[0], tmp)
     return out
 
 
 # ---------- lớp trong suốt ----------
-def names(film, cache: Cache) -> list[str]:
+def names(film, cache: Kho) -> list[str]:
     """Tên các lớp khai báo trong mau.js (đọc bằng trình duyệt một lần rồi nhớ)."""
     f = film.root / "do_hoa/mau.js"
     if not f.exists():
         return []
-    out = cache.path("lop", key("ten1", str(f), f.stat().st_mtime_ns), "json")
-    if not out.exists():
+    k = key("ten1", str(f), f.stat().st_mtime_ns); have = cache.text("diemcat", k)
+    if have is None:
         from playwright.sync_api import Error, sync_playwright
         with sync_playwright() as pw:
             b = pw.chromium.launch()
@@ -144,8 +160,8 @@ def names(film, cache: Cache) -> list[str]:
                 got = []
             finally:
                 b.close()
-        out.write_text(json.dumps(sorted(got)), encoding="utf-8")
-    return json.loads(out.read_text(encoding="utf-8"))
+        have = cache.put_text("diemcat", k, json.dumps(sorted(got)), f"tên lớp trong {f.name}")
+    return json.loads(have)
 
 
 def groups(S: list[dict]) -> list[dict]:
@@ -170,17 +186,22 @@ const HET=()=>{if(!CANH[W.g])throw Error('không có lớp “'+W.g+'” trong m
 </script>"""
 
 
-def _layer(film, m: dict, g: dict, cache: Cache) -> dict:
+def _layer(film, m: dict, g: dict, cache: Kho) -> dict:
     """{"dir", "khung": [ảnh của từng khung], "loi": [cụm từ không còn]}"""
     fps, n = film.d["nhip"]["fps"], g["b"] - g["a"]; t, w = spoken(m, g["a"] / fps, g["b"] / fps); src = film.root / "do_hoa"
     if not (src / "mau.js").exists():
         raise ValueError(f"Thiếu file do_hoa/mau.js để vẽ lớp “{g['g']}”")
     sign = [(str(p.relative_to(src)), p.stat().st_mtime_ns, p.stat().st_size) for p in sorted(src.rglob("*")) if p.is_file()]
-    d = cache.path("lop", key("lop1", sign, g["g"], t, w, n, fps), "d").with_suffix(""); fin = d / "lop.json"
-    if fin.exists():
-        return {"dir": d, **json.loads(fin.read_text(encoding="utf-8"))}
+    k = key("lop1", sign, g["g"], t, w, n, fps); d = cache.path("lop", k, "")
+    if not cache.has("lop", k, ""):
+        with cache.make("lop", k, "", f"{g['g']}: {t}") as tmp:
+            _draw_layer(src, g, t, w, n, fps, tmp)
+    return {"dir": d, **json.loads((d / "lop.json").read_text(encoding="utf-8"))}
+
+
+def _draw_layer(src: Path, g: dict, t: str, w: list, n: int, fps: int, d: Path) -> None:
     from playwright.sync_api import Error, sync_playwright
-    d.mkdir(parents=True, exist_ok=True); css = src / "mau.css"
+    css = src / "mau.css"
     css = css.read_text(encoding="utf-8").replace("PHONG_CHU/", FONTS_DIR.resolve().as_uri() + "/") if css.exists() else ""
     data = json.dumps({"g": g["g"], "t": t, "w": w, "L": n / fps, "n": n, "fps": fps}, ensure_ascii=False).replace("</", "<\\/")
     (d / "trang.html").write_text(PAGE % (src.resolve().as_uri() + "/", css, data), encoding="utf-8")
@@ -200,11 +221,10 @@ def _layer(film, m: dict, g: dict, cache: Cache) -> dict:
             raise ValueError(f"Lớp đồ hoạ “{g['g']}”: {str(e).splitlines()[0][:160]}") from None
         finally:
             b.close()
-    tmp = d / "lop.tam"; tmp.write_text(json.dumps({"khung": khung, "loi": got["loi"]}, ensure_ascii=False), encoding="utf-8"); tmp.replace(fin)
-    return {"dir": d, "khung": khung, "loi": got["loi"]}
+    (d / "lop.json").write_text(json.dumps({"khung": khung, "loi": got["loi"]}, ensure_ascii=False), encoding="utf-8")
 
 
-def prepare(film, m: dict, S: list[dict], cache: Cache, say=lambda *a: None) -> list[dict]:
+def prepare(film, m: dict, S: list[dict], cache: Kho, say=lambda *a: None) -> list[dict]:
     """Vẽ trước mọi đồ hoạ mà các cảnh S cần; ghi "file" hoặc "khung" vào từng cảnh. S là các phần của m["S"]. Trả về lỗi mất cụm từ."""
     G = groups(m["S"]); full = {}
     for s in S:

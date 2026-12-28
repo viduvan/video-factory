@@ -3,7 +3,7 @@ from __future__ import annotations
 import random
 from glob import glob
 from pathlib import Path
-from ..cache import Cache, key
+from ..kho import Kho, key
 from ..ffmpeg import run, duration, has_audio
 from ..log import get
 from .brand import watermark_filter
@@ -15,7 +15,7 @@ def _enc(v):
     return ["-c:v", "libx264", "-crf", str(v.crf), "-preset", v.preset, "-pix_fmt", "yuv420p"]
 
 
-def normalize(src: str | Path, vcfg, cache: Cache, wm: str = "", keep_audio: bool = False) -> Path:
+def normalize(src: str | Path, vcfg, cache: Kho, wm: str = "", keep_audio: bool = False) -> Path:
     """Scale/pad to target WxH@fps (+ optional watermark). Cached; identical codec params -> concat-safe."""
     st = Path(src).stat()
     k = key("norm", str(src), st.st_size, st.st_mtime, vcfg.width, vcfg.height, vcfg.fps, vcfg.crf, wm, keep_audio)
@@ -27,21 +27,23 @@ def normalize(src: str | Path, vcfg, cache: Cache, wm: str = "", keep_audio: boo
     if wm:
         vf += "," + wm
     audio = ["-c:a", "aac", "-b:a", "192k", "-ar", "48000", "-ac", "2"] if keep_audio and has_audio(src) else ["-an"]
-    run(["-i", src, "-vf", vf] + _enc(vcfg) + audio + ["-video_track_timescale", "90000", out])
+    with cache.make("norm", k, "mp4", Path(src).name) as tmp:
+        run(["-i", src, "-vf", vf] + _enc(vcfg) + audio + ["-video_track_timescale", "90000", tmp])
     return out
 
 
-def color_clip(vcfg, cache: Cache, seconds: float = 60, color: str = "0x1a1410", wm: str = "") -> Path:
+def color_clip(vcfg, cache: Kho, seconds: float = 60, color: str = "0x1a1410", wm: str = "") -> Path:
     k = key("color", vcfg.width, vcfg.height, vcfg.fps, color, seconds, wm)
     out = cache.path("norm", k, "mp4")
     if not cache.has("norm", k, "mp4"):
         vf = f"vignette" + ("," + wm if wm else "")
-        run(["-f", "lavfi", "-i", f"color=c={color}:s={vcfg.width}x{vcfg.height}:r={vcfg.fps}:d={seconds}",
-             "-vf", vf, "-tune", "stillimage"] + _enc(vcfg) + ["-video_track_timescale", "90000", out])
+        with cache.make("norm", k, "mp4", f"nền màu {color}") as tmp:
+            run(["-f", "lavfi", "-i", f"color=c={color}:s={vcfg.width}x{vcfg.height}:r={vcfg.fps}:d={seconds}",
+                 "-vf", vf, "-tune", "stillimage"] + _enc(vcfg) + ["-video_track_timescale", "90000", tmp])
     return out
 
 
-def kenburns_clip(image: str | Path, vcfg, cache: Cache, seconds: float = 12, wm: str = "", seed: int = 0) -> Path:
+def kenburns_clip(image: str | Path, vcfg, cache: Kho, seconds: float = 12, wm: str = "", seed: int = 0) -> Path:
     k = key("kb", str(image), Path(image).stat().st_mtime, vcfg.width, vcfg.height, vcfg.fps, seconds, wm, seed)
     out = cache.path("norm", k, "mp4")
     if cache.has("norm", k, "mp4"):
@@ -53,7 +55,8 @@ def kenburns_clip(image: str | Path, vcfg, cache: Cache, seconds: float = 12, wm
           f"zoompan=z='{z}':d={n}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s={vcfg.width}x{vcfg.height}:fps={vcfg.fps},setsar=1")
     if wm:
         vf += "," + wm
-    run(["-loop", "1", "-i", image, "-vf", vf, "-t", seconds] + _enc(vcfg) + ["-video_track_timescale", "90000", out])
+    with cache.make("norm", k, "mp4", Path(image).name) as tmp:
+        run(["-loop", "1", "-i", image, "-vf", vf, "-t", seconds] + _enc(vcfg) + ["-video_track_timescale", "90000", tmp])
     return out
 
 

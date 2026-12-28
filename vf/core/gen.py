@@ -9,10 +9,10 @@ Max 120 s per track.
   export VF_ACESTEP_CMD='python /path/ACE-Step-1.5/infer.py --prompt "{prompt}" --duration {seconds} --seed {seed} --out "{out}"'
 """
 from __future__ import annotations
-import os, shlex, subprocess, sys, wave
+import os, shlex, subprocess, sys, tempfile, wave
 from pathlib import Path
 import numpy as np
-from .cache import Cache, key
+from .kho import Kho, key
 from . import gpu
 from .ffmpeg import run
 from .log import get
@@ -91,7 +91,7 @@ def gen_music(prompt: str, seconds: float, out: Path, engine: str = "acestep", s
     return out
 
 
-def music_tracks(mood: str, total: float, cache: Cache, engine: str, track_len: float = 150, extra: str = "") -> list[Path]:
+def music_tracks(mood: str, total: float, cache: Kho, engine: str, track_len: float = 150, extra: str = "") -> list[Path]:
     """Enough distinct tracks for `total` seconds (looped/crossfaded later). Cached per (mood, seed)."""
     prompt = (MOOD_PROMPTS.get(mood, mood) + (", " + extra if extra else "")).strip(", ")
     if engine == "stableaudio":
@@ -101,10 +101,11 @@ def music_tracks(mood: str, total: float, cache: Cache, engine: str, track_len: 
     for s in range(n):
         k = key("music", engine, prompt, track_len, s)
         p = cache.path("music", k, "wav")
-        if not cache.has("music", k, "wav"):
-            raw = cache.path("music_raw", k, "wav")
-            gen_music(prompt, track_len, raw, engine, seed=s)
-            run(["-i", raw, "-ar", 48000, "-ac", 2, p])
+        if not cache.has("music", k, "wav", prompt):
+            with cache.make("music", k, "wav", prompt, may=engine, seed=s) as tmp, tempfile.TemporaryDirectory() as d:
+                raw = Path(d) / "raw.wav"
+                gen_music(prompt, track_len, raw, engine, seed=s)
+                run(["-i", raw, "-ar", 48000, "-ac", 2, tmp])
         out.append(p)
     log.info("music: %d track(s) for mood=%s", len(out), mood)
     return out
@@ -185,9 +186,10 @@ def gen_image(prompt: str, out: Path, w: int = 1344, h: int = 768, engine: str =
     return out
 
 
-def image_cached(prompt: str, cache: Cache, engine: str, w: int, h: int, seed: int = 0) -> Path:
+def image_cached(prompt: str, cache: Kho, engine: str, w: int, h: int, seed: int = 0) -> Path:
     k = key("img", engine, prompt, w, h, seed)
     p = cache.path("img", k, "png")
-    if not cache.has("img", k, "png"):
-        gen_image(prompt, p, w, h, engine, seed)
+    if not cache.has("img", k, "png", prompt):
+        with cache.make("img", k, "png", prompt, may=engine, seed=seed) as tmp:
+            gen_image(prompt, tmp, w, h, engine, seed)
     return p

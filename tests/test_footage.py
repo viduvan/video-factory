@@ -53,7 +53,7 @@ def test_every_cut_lands_on_its_frame(film):
     ok = {x["ten"]: x["ok"] for x in v["do"]}
     assert all(ok[k] for k in ("Độ to", "Đỉnh âm thanh", "Khoảng lặng dài nhất", "Phụ đề", "Độ dài hình và tiếng", "Khung đen", "Dòng nguồn", "Hình và chữ gắn đúng chỗ")), v["do"]
     assert "Lời gốc" in (film / v["srt"]).read_text() and v["moc"][1][1] == "Góp {của}"
-    first = {p: p.stat().st_mtime_ns for p in film.glob(".vfcache/canh/*.mp4")}
+    first = {p: p.stat().st_mtime_ns for p in film.parent.glob("_kho/canh/*/*.mp4")}; assert first and not (film / ".vfcache").exists()
     assert dung.export(s, [1])["n"] == 2 and dung.export(s, [1], kind="thu")["file"].endswith("xem_thu.mp4")
     assert all(p.stat().st_mtime_ns == t for p, t in first.items()) and not list(film.glob("ban_xuat/.tam*"))
     (film / "studio.json").write_text('{"chot": {"n": 1}}')

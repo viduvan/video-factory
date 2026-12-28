@@ -10,7 +10,8 @@ import numpy as np
 from .. import release
 from ..core import audio as A, publish as P, qc, subs as S
 from ..core.audio import Cue
-from ..core.cache import Cache, key
+from ..core import kho
+from ..core.kho import Kho, key
 from ..core.ffmpeg import duration, run
 from ..core.video import render as R
 from ..core.video.brand import watermark_filter
@@ -177,7 +178,7 @@ def music_bed(files: list[Path], total: float, out: Path, xf: float = 4.0) -> No
 
 
 # ---------- hình ----------
-def loop_picture(image: Path, vcfg, cache: Cache, wm: str) -> Path:
+def loop_picture(image: Path, vcfg, cache: Kho, wm: str) -> Path:
     """Ảnh phóng vào rồi lùi ra đúng một vòng KB_S giây."""
     st = image.stat(); k = key("vong", str(image), st.st_mtime_ns, vcfg.width, vcfg.height, vcfg.fps, vcfg.crf, wm)
     out = cache.path("norm", k, "mp4")
@@ -186,13 +187,12 @@ def loop_picture(image: Path, vcfg, cache: Cache, wm: str) -> Path:
     n, w, h = KB_S * vcfg.fps, vcfg.width, vcfg.height
     vf = (f"scale={w * 2}:{h * 2}:force_original_aspect_ratio=increase,crop={w * 2}:{h * 2},"
           f"zoompan=z='1.06-0.06*cos(2*PI*on/{n})':d={n}:x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':s={w}x{h}:fps={vcfg.fps},setsar=1" + ("," + wm if wm else ""))
-    tmp = out.with_name("tam_" + out.name)
-    run(["-i", image, "-vf", vf, "-frames:v", n] + R._enc(vcfg) + ["-video_track_timescale", "90000", tmp])
-    tmp.replace(out)
+    with cache.make("norm", k, "mp4", image.name) as tmp:
+        run(["-i", image, "-vf", vf, "-frames:v", n] + R._enc(vcfg) + ["-video_track_timescale", "90000", tmp])
     return out
 
 
-def background(store: Store, cfg: dict, starts: dict[int, float], total: float, vcfg, cache: Cache, tmp: Path) -> Path:
+def background(store: Store, cfg: dict, starts: dict[int, float], total: float, vcfg, cache: Kho, tmp: Path) -> Path:
     b = store.proj.brand; wm = watermark_filter(b.watermark_text, b.watermark_opacity, vcfg.height)
     files = [store.root / f for f in cfg["files"]]
     if cfg["kieu"] == "ve":
@@ -266,7 +266,7 @@ def export(store: Store, chs: list[int] | None = None, name: str = "", kind: str
         bad = todo(store, chs)
         if bad:
             raise ValueError(f"Còn {len(bad)} câu chưa thu hoặc cần thu lại")
-    cfg, cache, total_steps = settings(store), Cache(store.proj.p(store.proj.cache_dir)), 5
+    cfg, cache, total_steps = settings(store), kho.of(store.root), 5
     v = store.proj.video
     if kind == "thu":
         v = v.model_copy(update={"width": 960, "height": 540})

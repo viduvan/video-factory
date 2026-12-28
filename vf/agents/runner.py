@@ -3,7 +3,7 @@ from __future__ import annotations
 import hashlib, json
 from pathlib import Path
 from .. import config
-from ..core.cache import Cache
+from ..core import kho
 from ..core.llm import OllamaLLM, CachedLLM
 from .base import Context
 from .orchestrator import Orchestrator
@@ -50,7 +50,7 @@ def decide(project: Path, ok: bool, note: str = "") -> str:
 def build(project: Path, llm=None, auto_approve: bool = False):
     proj = config.load(project)
     out = proj.p(proj.out_dir); out.mkdir(parents=True, exist_ok=True)
-    cache = Cache(proj.p(proj.cache_dir))
+    cache = kho.of(proj.root)
     if llm is None and proj.llm.provider == "ollama":
         llm = OllamaLLM(proj.llm.model, proj.llm.host, num_ctx=proj.llm.num_ctx)
     if llm is not None:

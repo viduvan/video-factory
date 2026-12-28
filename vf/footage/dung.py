@@ -4,7 +4,8 @@ import re, subprocess, tempfile
 from pathlib import Path
 from .. import release
 from ..core.audio import Cue
-from ..core.cache import Cache, key
+from ..core import kho
+from ..core.kho import Kho, key
 from ..core.ffmpeg import run
 from ..core.video.brand import watermark_filter
 from ..voice import files as F
@@ -15,8 +16,8 @@ from .phim import Film
 FONTS = Path(__file__).resolve().parents[1] / "motion" / "fonts"
 
 
-def cache_of(store: Store) -> Cache:
-    return Cache(store.proj.p(store.proj.cache_dir))
+def cache_of(store: Store) -> Kho:
+    return kho.of(store.root)
 
 
 def plan(store: Store, measure: bool = True) -> tuple[Film, dict, list[dict]]:
@@ -26,7 +27,7 @@ def plan(store: Store, measure: bool = True) -> tuple[Film, dict, list[dict]]:
     return film, m, [{"id": "", "msg": x} for x in film.problems()] + m["bad"] + lost + dohoa.check(film, m) + hinh.check(film, m["S"], film.d["nhip"]["fps"])
 
 
-def _audio(film: Film, m: dict, cache: Cache) -> Path:
+def _audio(film: Film, m: dict, cache: Kho) -> Path:
     """Bản trộn cả phim, chỉ trộn lại khi giọng, nhạc hoặc mốc đổi."""
     d = film.d; stamp = lambda p: (str(p), p.stat().st_mtime_ns, p.stat().st_size) if p.is_file() else str(p)
     used = [film.root / f"giong/cau/{o['id']}.wav" for o in m["O"] if o.get("t")] + [film.path(x["file"]) for x in [*d["nhac"].values(), *d["hieu_ung"]]]
@@ -34,7 +35,8 @@ def _audio(film: Film, m: dict, cache: Cache) -> Path:
     k = key("tieng1", [stamp(p) for p in used], [(o["id"], o["ch"], o["s"], o["v"], o["d"]) for o in m["O"]], m["T"], d["goc"], sorted(d["nhac"].items()), d["hieu_ung"], d["am"], d["nhip"], film.store.proj.audio.loudness_lufs)
     out = cache.path("tieng", k, "wav")
     if not cache.has("tieng", k, "wav"):
-        tmp = out.with_name("tam_" + out.name); tieng.mix(film, m, tmp); tmp.replace(out)
+        with cache.make("tieng", k, "wav", f"{film.store.title}: bản trộn") as tmp:
+            tieng.mix(film, m, tmp)
     return out
 
 

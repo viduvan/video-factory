@@ -7,6 +7,7 @@ from __future__ import annotations
 import difflib, re, time, uuid
 from pathlib import Path
 from .. import config as C
+from ..core import kho
 from ..story import ingest
 from . import files as F
 
@@ -227,6 +228,7 @@ class Store:
             n = self._next(line["id"]); d = self._luot(line["id"])
             F.copy(wav, d / f"{n}.wav")                      # json ghi sau cùng: có json nghĩa là lượt đã trọn vẹn
             F.write_json(d / f"{n}.json", {"id": line["id"], "t": line["t"], **info, "luc": time.strftime("%Y-%m-%d %H:%M:%S")})
+        kho.of(self.root).note("giong", d / f"{n}.wav", line["t"], giay=info.get("dai"), diem=info.get("diem"), giong=info.get("giong"), cau=line["id"], luot=n)
         return n
 
     def select(self, i: str, n: str, by_user: bool) -> None:
