@@ -13,7 +13,7 @@ PlayResY: 1080
 WrapStyle: 0
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, SecondaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Nguon,Lora,32,&H10E4F5FB,0,&H50102020,&H80000000,0,-1,0,0,100,100,0,0,1,2.5,0,1,40,40,20,1
+Style: Nguon,Lora,47,&H00E4F5FB,0,&H70101418,&H70101418,0,-1,0,0,100,100,0,0,3,5,0,1,40,360,24,1
 Style: Goc,Lora,66,&H00F0FAFF,0,&H30101418,&H80000000,-1,0,0,0,100,100,0,0,1,4,1,2,200,200,72,1
 Style: Ngay,Liberation Sans Narrow,96,&H00FFFFFF,0,&H00000000,&H00000000,-1,0,0,0,100,100,2,0,1,0,0,7,0,0,0,1
 Style: NgayChu,DejaVu Sans Condensed,38,&H00FFFFFF,0,&H00000000,&H00000000,-1,0,0,0,86,100,1,0,1,0,0,7,0,0,0,1
