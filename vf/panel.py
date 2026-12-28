@@ -226,9 +226,9 @@ class Panel:
         if self.kind != "docu" or not p or (F.read_json(self.out / "run_state.json") or {}).get("tasks", {}).get(p["task"], {}).get("status") != "waiting_human":
             return None
         from .agents.teams import docu_plan
-        from .agents.runner import _hash_artifacts
-        a = p["artifacts"]; seen = F.read_json(self.out / "approvals.json", {}).get(p["task"], {})
-        if seen.get("hash") == p["hash"]:                                                      # đã quyết, chờ chạy tiếp
+        from .agents.runner import _hash_artifacts, verdict
+        a = p["artifacts"]
+        if verdict(F.read_json(self.out / "approvals.json", {}), p["task"], p["hash"]):                                                     # đã quyết, chờ chạy tiếp
             return None
         same = _hash_artifacts(type("R", (), {"artifacts": a})) == p["hash"]
         return {"buoc": p["task"], "ten": next((t.brief for t in docu_plan(self.proj) if t.id == p["task"]), p["task"]), "can": p["check"], "hash": p["hash"], "cu": not same,
