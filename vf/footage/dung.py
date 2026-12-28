@@ -9,7 +9,7 @@ from ..core.ffmpeg import run
 from ..core.video.brand import watermark_filter
 from ..voice import files as F
 from ..voice.store import Store
-from . import chu, hinh, moc, tieng
+from . import chu, dohoa, hinh, moc, tieng
 from .phim import Film
 
 FONTS = Path(__file__).resolve().parents[1] / "motion" / "fonts"
@@ -19,11 +19,11 @@ def cache_of(store: Store) -> Cache:
     return Cache(store.proj.p(store.proj.cache_dir))
 
 
-def plan(store: Store) -> tuple[Film, dict, list[dict]]:
+def plan(store: Store, measure: bool = True) -> tuple[Film, dict, list[dict]]:
     """(phim, mốc, mọi điều cần sửa). Dùng cho cả giao diện lẫn khi xuất."""
-    film = Film(store); m = moc.build(film, hinh.cut_points(film, cache_of(store))); E, lost = chu.events(m, film.d)
+    film = Film(store); m = moc.build(film, hinh.cut_points(film, cache_of(store), measure)); E, lost = chu.events(m, film.d)
     m["E"] = E
-    return film, m, [{"id": "", "msg": x} for x in film.problems()] + m["bad"] + lost + hinh.check(film, m["S"], film.d["nhip"]["fps"])
+    return film, m, [{"id": "", "msg": x} for x in film.problems()] + m["bad"] + lost + dohoa.check(film, m) + hinh.check(film, m["S"], film.d["nhip"]["fps"])
 
 
 def _audio(film: Film, m: dict, cache: Cache) -> Path:
@@ -63,11 +63,12 @@ def export(store: Store, chs: list[int] | None = None, name: str = "", kind: str
     v = store.proj.video.model_copy(update={"fps": fps, **({"width": 960, "height": 540} if kind == "thu" else {})}); cache, out = cache_of(store), release.folder(store.root)
     with tempfile.TemporaryDirectory(dir=out, prefix=".tam_") as t:
         tmp = Path(t); step(2, "Trộn tiếng"); sound = _audio(film, m, cache)
-        clips = hinh.render(film, S, v, cache, lambda done, total, msg: step(10 + 55 * done // total, f"{msg} {done}/{total}"))
+        bad += dohoa.prepare(film, m, S, cache, lambda i, n: step(8 + 12 * i // n, f"Vẽ đồ hoạ {i}/{n}"))
+        clips = hinh.render(film, S, v, cache, lambda done, total, msg: step(20 + 45 * done // total, f"{msg} {done}/{total}"))
         step(65, "Ghép phim"); (tmp / "ds.txt").write_text("".join(f"file '{str(p).replace(chr(39), chr(39) + chr(92) + chr(39) * 2)}'\n" for p in clips), encoding="utf-8")
         chu.write_ass(chu.cut_window(m["E"], A, B, 1), tmp / "chu.ass"); subs = chu.cut_window(chu.subtitles(O, d), A, B); srt = chu.write_srt(subs, tmp / "phu_de.srt")
         esc = lambda p: str(p).replace("\\", "\\\\").replace(":", "\\:").replace("'", "\\'")
-        b = store.proj.brand; vf = [f"setpts=N/{fps}/TB", f"ass='{esc(tmp / 'chu.ass')}':fontsdir='{esc(FONTS)}'", watermark_filter(b.watermark_text, b.watermark_opacity, v.height), f"fade=t=out:st={max(0, B - A - .8):.3f}:d=0.8"]
+        b = store.proj.brand; vf = [f"setpts=N/{fps}/TB", f"ass='{esc(tmp / 'chu.ass')}':fontsdir='{esc(FONTS)}'", watermark_filter(b.watermark_text, b.watermark_opacity, v.height) if d["logo"] else "", f"fade=t=out:st={max(0, B - A - .8):.3f}:d=0.8"]
         ra = tmp / "phim.mp4"
         run(["-f", "concat", "-safe", 0, "-i", tmp / "ds.txt", "-ss", f"{A:.4f}", "-t", f"{B - A:.4f}", "-i", sound, "-i", srt, "-vf", ",".join(x for x in vf if x), "-map", "0:v", "-map", "1:a", *(["-map", "2"] if subs else []),
              "-frames:v", sum(s["b"] - s["a"] for s in S), "-vsync", "passthrough",                 # nối bằng concat hay dư 1–2 khung: đánh số lại cho đúng mốc
@@ -77,20 +78,20 @@ def export(store: Store, chs: list[int] | None = None, name: str = "", kind: str
             ra.replace(out / "xem_thu.mp4"); return {"file": "ban_xuat/xem_thu.mp4", "bad": bad}
         step(92, "Đo chất lượng")
         from ..story.studio import measure
-        diem = [store.current(o["id"]).get("diem", 0) for o in O if o.get("t") and A <= o["s"] < B]
-        do = measure(ra, [Cue(a, b, t) for a, b, t in subs], B - A, diem or [1.0], 3)
+        said = [o for o in O if o.get("t") and A <= o["s"] < B]; diem = [store.current(o["id"]).get("diem", 0) for o in said]
+        do = measure(ra, [Cue(a, b, t) for a, b, t in subs], B - A, diem or [1.0], 3, [o["v"] - A for o in said])
         dark, no = _black(ra), [k for k in {s["nguon"] for s in S} if not d["nguon"][k].get("ghi") and not d["nguon"][k].get("khong_ghi")]
-        row = lambda ten, ok, val, can: {"ten": ten, "ok": ok, "gia_tri": val, "can": can}
+        row = lambda ten, ok, val, can, cho=(): {"ten": ten, "ok": ok, "gia_tri": val, "can": can, **({"cho": [[round(t, 2), s] for t, s in cho][:50]} if not ok and cho else {})}; at = {o["id"]: o["s"] - A for o in O if A <= o["s"] < B}
         must = [x for x in bad if not x.get("nhe")]                            # đứng hình ở cuối nguồn có thể là cố ý: chỉ nhắc
         dark = [x for x in dark if float(x) < B - A - 1.2]                     # tối dần ở cuối phim là cố ý
-        do += [row("Khung đen", not dark, ", ".join(dark) + " giây" if dark else "không có", "không có"), row("Dòng nguồn", not no, f"{len(no)} nguồn chưa ghi" if no else "đủ", "mọi nguồn"),
-               row("Hình và chữ gắn đúng chỗ", not must, f"{len(must)} chỗ cần sửa" if must else "đủ", "không còn lỗi")]
+        do += [row("Khung đen", not dark, ", ".join(dark) + " giây" if dark else "không có", "không có", [[float(x), "khung đen"] for x in dark]), row("Dòng nguồn", not no, f"{len(no)} nguồn chưa ghi" if no else "đủ", "mọi nguồn", [[s["a"] / fps - A, d["nguon"][s["nguon"]].get("ten") or s["nguon"]] for s in {s["nguon"]: s for s in reversed(S) if s["nguon"] in no}.values()]),
+               row("Hình và chữ gắn đúng chỗ", not must, f"{len(must)} chỗ cần sửa" if must else "đủ", "không còn lỗi", [[at[x["id"]], x["msg"]] for x in must if x["id"] in at])]
         seen: dict[int, float] = {}
         for o in O:
             if A <= o["s"] < B:
                 seen.setdefault(o["ch"], o["s"] - A)
         names = store.chapters(store.lines())
-        return {**release.add(store.root, name or store.title, ra, srt, {"loai": kind, "chuong": list(seen), "moc": [[round(t, 2), d["chuong"].get(c, {}).get("ten") or names.get(c, "")] for c, t in seen.items()],
+        return {**release.add(store.root, name or store.title, ra, srt, {"loai": kind, "ca_phim": chs is None, "chuong": list(seen), "moc": [[round(t, 2), d["chuong"].get(c, {}).get("ten") or names.get(c, "")] for c, t in seen.items()],
                                                                        "giay": round(B - A, 1), "do": do, "ai": {"anh": False, "nhac": any(Path(x["file"]).name.startswith("tao_") for x in d["nhac"].values())}}), "bad": bad}
 
 

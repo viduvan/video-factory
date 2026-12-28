@@ -87,24 +87,26 @@ def lines(rows: list[dict], takes: dict[str, dict], d: dict, pron: dict | None =
 def scenes(O: list[dict], T: float, d: dict, cuts=lambda key: []) -> tuple[list[dict], list[dict]]:
     """S: cảnh theo khung [a, b); và danh sách lỗi {id, msg}. cuts(khoá nguồn): giây các chỗ chuyển cảnh trong phim nguồn."""
     fps, n, I, bad = d["nhip"]["fps"], d["nhip"], [], []
-    def put(o, sec, c, giay):
-        I.append({"id": o["id"], "a": round(sec * fps), "nguon": c["nguon"], "giay": giay, "toc": c.get("toc", n["nhanh"]), "mo": bool(c.get("mo")), "san": c.get("san", ""),
+    def put(o, i, sec, c, giay):
+        mau = "canh" in d.get("nguon", {}).get(c["nguon"], {})           # đồ hoạ mẫu: dựng riêng cho cảnh này, chạy từ đầu, đúng tốc độ
+        giay, c = ([0], {**c, "toc": 1.0, "mo": False}) if mau else (giay, c)
+        I.append({"id": o["id"], "i": i, "a": round(sec * fps), "nguon": c["nguon"], "giay": giay, "toc": c.get("toc", n["nhanh"]), "mo": bool(c.get("mo")), "san": c.get("san", ""), "cat": c.get("cat", ""), "do_hoa": c.get("do_hoa", ""),
                   **({"ghi": c["ghi"]} if "ghi" in c else {})})
     for o in O:
         if o.get("goc"):
             g = d["goc"][o["id"]]; hinh = g.get("hinh") or [{"nguon": g["nguon"], "giay": [g["tu"]]}]
             for i, c in enumerate(hinh):
-                put(o, o["s"] + i * g["dai"] / len(hinh), {"toc": 1.0, **c}, c["giay"])
+                put(o, i, o["s"] + i * g["dai"] / len(hinh), {"toc": 1.0, **c}, c["giay"])
             continue
-        for c in d["canh"].get(o["id"], []):
+        for i, c in enumerate(d["canh"].get(o["id"], [])):
             if not c.get("tu"):
                 sec = o["s"]
             else:
                 p = find(o.get("t", ""), c["tu"], c.get("lan", 1))
                 if p < 0:
-                    bad.append({"id": o["id"], "msg": f"Không còn cụm từ “{c['tu']}” để đổi hình, hãy gắn lại cảnh này"}); continue
+                    bad.append({"id": o["id"], "i": i, "msg": f"Không còn cụm từ “{c['tu']}” để đổi hình, hãy gắn lại cảnh này"}); continue
                 sec = at(o, p) - n["dan"]
-            put(o, sec, c, c.get("giay") or [0])
+            put(o, i, sec, c, c.get("giay") or [0])
     if not I:
         return [], bad + [{"id": O[0]["id"] if O else "", "msg": "Phim chưa có hình nào"}]
     I.sort(key=lambda s: s["a"])

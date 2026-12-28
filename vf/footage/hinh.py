@@ -1,6 +1,6 @@
 """Cắt từng cảnh từ phim nguồn hoặc ảnh, đúng số khung; mỗi cảnh một file trong cache."""
 from __future__ import annotations
-import re, subprocess
+import functools, re, subprocess
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from ..core.cache import Cache, key
@@ -14,7 +14,19 @@ def _probe(f: Path, what: str) -> list[str]:
     return [x for x in p.stdout.strip().split("\n")[0].split(",") if x]
 
 
-def cut_points(film, cache: Cache):
+@functools.lru_cache(4096)
+def _info(f: str, _mtime: int, _size: int) -> tuple[int, int, float]:
+    w, h = [int(x) for x in _probe(Path(f), "width,height")[:2]]
+    return w, h, 0.0 if Path(f).suffix.lower() in IMAGE else duration(f)
+
+
+def info(f: Path) -> tuple[int, int, float]:
+    """(rộng, cao, dài); nhớ trong tiến trình để giao diện không đo lại mỗi lần."""
+    st = f.stat()
+    return _info(str(f), st.st_mtime_ns, st.st_size)
+
+
+def cut_points(film, cache: Cache, measure: bool = True):
     """Giây các chỗ phim nguồn chuyển cảnh, đo một lần rồi nhớ. Chỗ chuyển mờ máy không thấy: thêm tay vào diem_cat."""
     def cuts(k: str) -> list[float]:
         n = film.d["nguon"][k]
@@ -25,6 +37,8 @@ def cut_points(film, cache: Cache):
             return []
         st = f.stat(); c = key("diemcat", str(f), st.st_mtime_ns, st.st_size); out = cache.path("diemcat", c, "txt")
         if not cache.has("diemcat", c, "txt"):
+            if not measure:                                          # giao diện: không bắt người dùng đợi quét cả phim
+                return []
             p = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(f), "-an", "-vf", "scale=320:-2,select='gt(scene,0.3)',showinfo", "-f", "null", "-"], capture_output=True, text=True)
             out.write_text("0 " + " ".join(re.findall(r"pts_time:([\d.]+)", p.stderr)))
         return [float(x) for x in out.read_text().split()]
@@ -33,6 +47,8 @@ def cut_points(film, cache: Cache):
 
 def source(film, s: dict) -> tuple[Path, dict, float]:
     """(file, nguồn, giây bắt đầu); nguồn đã mất thì dùng cảnh cắt sẵn (san) nếu có."""
+    if s.get("file"):                                                # đồ hoạ mẫu đã dựng sẵn cho cảnh này
+        return s["file"], {}, s["ss"]
     n = film.d["nguon"].get(s["nguon"]) or {}; f = film.path(n.get("file") or "khong_co"); san = film.path(s["san"]) if s.get("san") else None
     if f.is_file():
         return f, n, s["ss"]
@@ -43,17 +59,17 @@ def source(film, s: dict) -> tuple[Path, dict, float]:
 
 def check(film, S: list[dict], fps: int) -> list[dict]:
     """Cảnh thiếu file, hoặc nguồn ngắn hơn cảnh (khung cuối sẽ bị đứng)."""
-    bad, long = [], {}
+    bad = []
     for s in S:
+        if "canh" in (film.d["nguon"].get(s["nguon"]) or {}):
+            continue
         try:
             f, _, ss = source(film, s)
         except FileNotFoundError as e:
             bad.append({"id": s["id"], "msg": str(e), "nang": True}); continue
         if f.suffix.lower() in IMAGE:
             continue
-        if f not in long:
-            long[f] = duration(f)
-        lack = ss + (s["b"] - s["a"]) / fps * s["toc"] - long[f]
+        lack = ss + (s["b"] - s["a"]) / fps * s["toc"] - info(f)[2]
         if lack > .5:
             bad.append({"id": s["id"], "msg": f"{f.name} hết sớm {lack:.1f} giây, hình cuối sẽ đứng yên", "nhe": True})
     return bad
@@ -75,19 +91,25 @@ def _filter(img: bool, w: int, h: int, cat: str, blur: bool, W: int, H: int, fps
 def render(film, S: list[dict], v, cache: Cache, say=lambda **k: None) -> list[Path]:
     """Mỗi cảnh ra đúng b - a khung."""
     def one(s: dict) -> Path:
-        f, src, ss = source(film, s); n, cat, img = s["b"] - s["a"], src.get("cat", ""), f.suffix.lower() in IMAGE
+        f, src, ss = source(film, s); n, cat, img = s["b"] - s["a"], (s.get("cat") or src.get("cat", "")) if src else "", f.suffix.lower() in IMAGE
         st = f.stat(); toc = s["toc"] if src else 1.0
-        k = key("canh", str(f), st.st_mtime_ns, st.st_size, ss, n, cat, toc, s["mo"], v.width, v.height, v.fps, v.crf); out = cache.path("canh", k, "mp4")
+        k = key("canh", str(f), st.st_mtime_ns, st.st_size, ss, n, cat, toc, s["mo"], v.width, v.height, v.fps, v.crf, s.get("khung")); out = cache.path("canh", k, "mp4")
         if cache.has("canh", k, "mp4"):
             return out
         w, h = [int(x) for x in cat.split(":")[:2]] if cat else [int(x) for x in _probe(f, "width,height")[:2]]
-        tmp = out.with_name("tam_" + out.name)
-        run([*(["-threads", 2] if not img else []), *([] if img else ["-ss", ss]), "-i", f, "-filter_complex", _filter(img, w, h, cat, s["mo"], v.width, v.height, v.fps, n, toc), "-map", "[o]", "-an",
+        tmp = out.with_name("tam_" + out.name); fc, lop, ds = _filter(img, w, h, cat, s["mo"], v.width, v.height, v.fps, n, toc), [], None
+        if s.get("khung"):                                           # lớp đồ hoạ trong suốt đặt trên phim
+            ds = out.with_suffix(".txt"); q = [f"file '{x}'\n" for x in s["khung"]]
+            ds.write_text("".join(f"{x}duration {1 / v.fps:.8f}\n" for x in q) + q[-1], encoding="utf-8"); lop = ["-f", "concat", "-safe", 0, "-i", ds]
+            fc = fc[:-3] + f"[o0];[1:v]fps={v.fps},format=rgba" + (f",scale={v.width}:{v.height}" if v.width != 1920 else "") + "[l];[o0][l]overlay=0:0:format=auto,format=yuv420p[o]"
+        run([*(["-threads", 2] if not img else []), *([] if img else ["-ss", ss]), "-i", f, *lop, "-filter_complex", fc, "-map", "[o]", "-an",
              "-frames:v", n, "-c:v", "libx264", "-crf", 17, "-preset", "fast", "-threads", 3, "-r", v.fps, "-video_track_timescale", 12288, tmp])
         got = _probe(tmp, "nb_read_packets")
         if got != [str(n)]:
             raise FFmpegError(f"Câu {s['id']}: cắt được {got} khung, cần {n}")
         tmp.replace(out)
+        if ds:
+            ds.unlink(missing_ok=True)
         return out
     out = []
     with ThreadPoolExecutor(5) as ex:

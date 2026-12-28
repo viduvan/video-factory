@@ -3,6 +3,7 @@ from __future__ import annotations
 import re, shutil
 from pathlib import Path
 from ..voice import files as F
+from .hinh import info
 
 MO_NET = {"bh0", "bh1", "bh2", "bh3", "bh4", "bh5", "bh6", "bh7", "t1", "t2", "t3", "t4", "mo", "mo2", "chui", "doi0", "lonnoi", "lontang", "lamphat", "trichb", ""}
 
@@ -48,12 +49,16 @@ def nhap(src: Path, dst: Path) -> list[str]:
         if c and c.exists():
             F.copy(c, dst / "hinh/san" / c.name); scene["san"] = f"hinh/san/{c.name}"
         return scene
+    lop: set[str] = set()
+    def nho(n):                                                      # cảnh nền mờ của ba phim này được cắt bớt mép có chữ của đài
+        w, h, _ = info(src / f"youtube/{k['N'][n][0]}.mp4")
+        return ":".join(str(int(x)) for x in (w * .78, h * .78, w * .03, h * .19))
     def scene(i, q):
         if not hai:
             tu, n, giay, *con = q; g, *ghi = con or [""]; mo = g not in MO_NET
             if g:
-                note.append(f"Câu {i}: đồ hoạ “{g}” chưa chuyển được")
-            return {"tu": tu or "", "nguon": n, "giay": giay, "mo": mo, "toc": .5 if mo else 1.1, **({"ghi": ghi[0]} if ghi else {}), **({"do_hoa": g} if g else {})}
+                lop.add(g)
+            return {"tu": tu or "", "nguon": n, "giay": giay, "mo": mo, "toc": .5 if mo else 1.1, **({"cat": nho(n)} if mo and n in ("P2", "P6", "P9") else {}), **({"ghi": ghi[0]} if ghi else {}), **({"do_hoa": g} if g else {})}
         tu, kind, n, *ss = q; ss = ss[0] if ss else 0
         if kind == "V":
             c = {"tu": tu or "", "nguon": n, "giay": [ss]}
@@ -66,6 +71,12 @@ def nhap(src: Path, dst: Path) -> list[str]:
         return c
     for i, Q in k["H"].items():
         d["canh"]["KET" if i == "NGUON" else i] = [scene(i, q) for q in Q]
+    if lop:                                                          # lớp chữ trong suốt đi theo phim, vẽ lại theo giờ đọc mới
+        g = src / "cong_cu"; (dst / "do_hoa").mkdir()
+        F.write_text(dst / "do_hoa/mau.js", (g / "do_hoa.js").read_text(encoding="utf-8").replace("../tam/nen/", "nen/"))
+        F.write_text(dst / "do_hoa/mau.css", (g / "do_hoa.css").read_text(encoding="utf-8").replace("../../../vf/motion/fonts/", "PHONG_CHU/"))
+        for f in sorted((src / "tam/nen").glob("*.jpg")):
+            F.copy(f, dst / "do_hoa/nen" / f.name)
     rows = F.read_json(src / "loi.json")
     if hai:
         rows.insert([x["id"] for x in rows].index("706"), {"id": "7G9", "goc": "tiếng gốc của phim"})
@@ -89,7 +100,7 @@ def nhap(src: Path, dst: Path) -> list[str]:
         _gong(dst / "tieng_dong/chieng.wav")
         d["hieu_ung"] = [{"cau": c[0], "tu": c[1], "file": "tieng_dong/chieng.wav", **({"lech": c[2]} if len(c) > 2 else {})} for c in k["CHIENG"]]
     d["moc"] = [{"cau": i, "tu": tu, "ngay": ng, "dia": dia, "chu": chu, **({} if het == 99 else {"het": het})} for i, tu, ng, dia, chu, het in k["MOC"]]
-    d["chuong"] = {str(c): {"ten": t, **({"hien": False} if hai and c == 1 else {}), **({"phai": True} if hai and c in (3, 4) else {})} for c, t in k["CH"].items()}
+    d["chuong"] = {str(c): {"ten": t, **({"hien": False} if hai and c == 1 else {}), **({"phai": True} if not hai or c in (3, 4) else {})} for c, t in k["CH"].items()}
     d["nhac"] = {}
     for c, (f, off) in k["NHAC"].items():
         if not (dst / f"nhac/{f}.wav").exists():

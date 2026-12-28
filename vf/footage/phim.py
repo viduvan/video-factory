@@ -10,7 +10,7 @@ NHIP = {"fps": 24, "toc": 0.98, "nhanh": 1.0,                       # toc: chỉ
         "nghi_chuong": 1.3, "nghi_mo_dau": 1.3, "cuoi_phim": 1.6, "nghi_goc": 0.25, "dan": 0.15,
         "hoi_trong_ngoac": True}                                    # câu kết bằng ?” hoặc !” cũng nghỉ dài
 AM = {"giong": -16.5, "goc": -17.0, "nhac": -20.0, "chung": -6.0, "ha": -9.0, "ha_goc": -17.0}
-RONG = {"nguon": {}, "canh": {}, "goc": {}, "chuong": {}, "nhac": {}, "moc": [], "chu_lon": [], "chu": [], "hieu_ung": [], "nghi_them": {}, "ket": 0}
+RONG = {"nguon": {}, "canh": {}, "goc": {}, "chuong": {}, "nhac": {}, "moc": [], "chu_lon": [], "chu": [], "hieu_ung": [], "nghi_them": {}, "ket": 0, "logo": True, "kieu_do_hoa": "history-archive"}
 CAT = re.compile(r"\d+(:\d+){3}")
 IMAGE = {".jpg", ".jpeg", ".png", ".webp"}
 
