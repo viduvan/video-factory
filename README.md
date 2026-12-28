@@ -26,6 +26,26 @@ vf init docu projects/phim1
 vf run projects/phim1/project.yaml --only prompts   # xuất veo_prompts.txt (dùng với Flow ngay hôm nay)
 ```
 
+## VF Studio – giao diện web trên máy
+```bash
+pip install -e ".[ui]"     # một lần
+vf ui                      # mở http://127.0.0.1:8787, Ctrl+C để tắt
+```
+**Truyện audio (trọn gói):** dán chữ hoặc mở `.txt`/`.docx` → vai và giọng (Qwen3 đoán vai, bạn sửa) → thu, nghe, thu lại → hình (một màu, ảnh, clip, FLUX vẽ từng chương)
+và nhạc (file của bạn hoặc Stable Audio) → xem thử 1 phút → xuất cả truyện, vài chương, hoặc chia tập → đo chất lượng, soạn nội dung YouTube, chốt bản.
+Mỗi lần xuất là một file mới trong `projects/<truyện>/ban_xuat/`. Bản chốt khoá truyện; muốn sửa tiếp thì tạo bản sao.
+
+**Phim tư liệu:** trên giao diện mới có kịch bản và phòng thu. Hình, nhạc, chữ khai trong `phim.json` (cấu trúc: đầu file `vf/footage/phim.py` và
+`docs/superpowers/plans/2026-12-28-vf-studio-giai-doan-3.md`), rồi dựng bằng lệnh:
+```bash
+vf footage moc projects/<phim>            # độ dài, số cảnh, chỗ cần sửa (chưa dựng hình)
+vf run projects/<phim>/project.yaml       # ra ban_xuat/v1_….mp4, có đo chất lượng
+vf footage nhap projects/<phim cũ> projects/<phim mới>   # nạp phim làm bằng cong_cu/kich_hinh.py, không sửa phim cũ
+```
+`vf run` / `vf agents run` dùng lượt thu đã chọn trong VF Studio khi mọi câu của truyện đã thu.
+
+Nhật ký các việc nặng: `projects/_studio/tien_trinh.log`. Thiết kế: `docs/superpowers/specs/2026-12-28-vf-studio-ui-design.md`.
+
 ## Cấu trúc
 ```
 vf/
