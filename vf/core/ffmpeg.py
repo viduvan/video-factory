@@ -37,3 +37,9 @@ def has_audio(path: str | Path) -> bool:
     p = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=index",
                         "-of", "csv=p=0", str(path)], capture_output=True, text=True)
     return bool(p.stdout.strip())
+
+
+def has_video(path: str | Path) -> bool:
+    p = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "v", "-show_entries", "stream=index",
+                        "-of", "csv=p=0", str(path)], capture_output=True, text=True)
+    return bool(p.stdout.strip())

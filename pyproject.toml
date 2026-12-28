@@ -11,7 +11,8 @@ edge = ["edge-tts"]
 qc = ["faster-whisper", "av<18"]          # faster-whisper 1.2.1 breaks with av 19 (metadata_errors removed)
 local = ["vieneu", "faster-whisper"]   # [Unverified] PyPI name of VieNeu – xem README của VieNeu-TTS
 puppet = ["skia-python", "scipy", "soundfile"]   # vf puppet; engine riêng ở third_party/2d-long-form/
-dev = ["pytest"]
+ui = ["fastapi", "uvicorn", "python-multipart", "soundfile", "pyloudnorm", "pillow"]   # vf ui
+dev = ["pytest", "httpx"]
 
 [project.scripts]
 vf = "vf.cli:app"
@@ -25,6 +26,7 @@ include = ["vf*"]
 
 [tool.setuptools.package-data]
 "vf.story" = ["presets/*.yaml"]
+"vf.ui" = ["static/*"]
 "vf.motion" = ["runtime.html", "styles/*", "stage3d.js", "worlds/*.js", "vendor/three/**/*"]
 
 [tool.pytest.ini_options]
