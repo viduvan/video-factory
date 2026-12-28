@@ -98,6 +98,12 @@ class VoiceAgent(Agent):
     role = "Đọc từng câu bằng VieNeu-TTS (giọng Bắc), có cache; khi bị trả về thì đọc lại đúng các câu lỗi"
 
     def run(self, task, ctx):
+        from ..voice.takes import chosen
+        mine = chosen(ctx.proj.root, _lines(ctx))
+        if mine:
+            ctx.state.update(rendered=mine, studio_takes=True)
+            return self.report(task, notes="dùng các lượt thu đã chọn trong VF Studio",
+                               metrics={"lines": len(mine), "retaken": 0, "seconds": round(sum(r.duration for r in mine), 1)})
         bad = set(task.inputs.get("rework_evidence", {}).get("bad_ids", []))
         for l in _lines(ctx):
             if l.id in bad:   # new take: different seed -> new cache key
@@ -142,6 +148,10 @@ class VoiceQCAgent(Agent):
 
     def run(self, task, ctx):
         rendered = ctx.state["rendered"]
+        if ctx.state.get("studio_takes"):                 # đã nghe bằng ASR và được người dùng chọn: không thu đè
+            p = ctx.save_json("voice_qc.json", {"bad": {}, "asr": {r.line.id: r.line.meta["diem"] for r in rendered}})
+            return self.report(task, artifacts={"voice_qc": str(p)}, notes="giọng đã kiểm trong VF Studio",
+                               metrics={"bad": 0, "bad_ratio": 0.0, "asr_checked": len(rendered), "rework_evidence": {"bad_ids": []}})
         bad = {r.line.id: r.qc for r in rendered if r.qc}
         for r in rendered:
             if r.line.id not in bad:
