@@ -74,13 +74,12 @@ export const playBtn = (url, key, label, next) => h('button', { className: 'play
 export const cur = () => `/p/${encodeURIComponent(S.p.slug)}`;
 export const media = (rel, v = '') => `/media/${encodeURIComponent(S.p.slug)}/${rel.split('/').map(encodeURIComponent).join('/')}?v=${v}`;
 export const KIND = { tulieu: 'Phim tư liệu', truyen: 'Truyện audio' };
-export const TODO = ['Hình', 'Nhạc & chữ', 'Xuất phim', 'Kiểm tra & chốt'];
 export function frame(tab, body) {
   const p = S.p, voiced = p.lines.filter(x => x.tt !== 'goc'), ok = voiced.filter(x => x.tt === 'dat').length;
   document.title = `${p.title} · VF Studio`;
   const st = (id, t) => h('li', {}, h('a', { href: `#/p/${encodeURIComponent(p.slug)}/${id}`, 'aria-current': tab === id ? 'step' : null }, t));
   main.replaceChildren(h('div', { className: 'bar' }, h('h1', {}, p.title), p.locked ? h('span', { className: 'chip ok' }, 'Đã chốt, chỉ xem') : null, h('span', { className: 'mute' }, KIND[p.kind])),
-    h('ol', { className: 'steps' }, st('loi', p.kind === 'truyen' ? 'Truyện' : 'Kịch bản'), st('thu', `Giọng ${ok}/${voiced.length}`), p.kind === 'truyen' ? [st('hinh', 'Hình & nhạc'), st('xuat', 'Xuất video'), st('dang', 'Kiểm tra & đăng')] : TODO.map(t => h('li', {}, h('span', { title: 'Chưa có trong bản này' }, `${t} (sắp có)`)))), body);
+    h('ol', { className: 'steps' }, st('loi', p.kind === 'truyen' ? 'Truyện' : 'Kịch bản'), st('thu', `Giọng ${ok}/${voiced.length}`), p.kind === 'truyen' ? [st('hinh', 'Hình & nhạc'), st('xuat', 'Xuất video'), st('dang', 'Kiểm tra & đăng')] : [st('hinh', 'Hình'), st('chu', 'Nhạc & chữ'), st('xuat', 'Xuất phim'), st('dang', 'Kiểm tra & chốt')]), body);
 }
 export async function loadProject(slug) { S.p = await api('/p/' + encodeURIComponent(slug)); S.seq = JSON.stringify(S.p); }
 
@@ -88,4 +87,21 @@ export async function loadProject(slug) { S.p = await api('/p/' + encodeURICompo
 export function keep(draw) {
   const y = scrollY, k = document.activeElement?.dataset?.k; draw(); scrollTo(0, y);
   if (k) document.querySelector(`[data-k="${CSS.escape(k)}"]`)?.focus({ preventScroll: true });
+}
+
+// ---------- dùng chung cho các bước dựng ----------
+export const jobs = (...kinds) => S.jobs.filter(j => j.project === S.p.slug && kinds.includes(j.kind) && ['cho', 'chay'].includes(j.status));
+/** Việc đang chạy của trang này: thanh tiến độ và nút dừng. */
+export function progress(...kinds) {
+  const L = jobs(...kinds); if (!L.length) { const last = S.jobs.filter(j => j.project === S.p.slug && kinds.includes(j.kind)).at(-1); return last && ['loi', 'ngat'].includes(last.status) ? h('div', { className: 'note' }, `${last.title}: ${last.msg}`) : null; }
+  return h('div', { className: 'panel', style: 'margin-bottom:18px' }, L.map(j => h('div', { className: 'prog' }, h('div', { className: 'bar' }, h('b', { className: 'grow' }, j.title), h('span', { className: 'small mute' }, j.status === 'cho' ? j.msg || 'Đang chờ tới lượt' : j.msg),
+    h('button', { 'data-k': 'stop' + j.id, onclick: act(async () => { await api(`/jobs/${j.id}/stop`, {}); await S.poll(); }) }, j.status === 'cho' ? 'Bỏ' : 'Dừng')), h('div', { className: 'meter', style: 'margin-top:8px' }, h('i', { style: `width:${100 * j.done / j.total}%` })))));
+}
+export const radio = (name, items, val, on) => h('div', { className: 'seg', role: 'radiogroup', 'aria-label': name }, items.map(([v, t]) => h('button', { role: 'radio', 'aria-checked': String(v === val), className: v === val ? 'on' : '', 'data-k': name + v, onclick: ev => on(v, ev) }, t)));
+export const base = f => f.split('/').pop();
+export const player = (rel, ver) => h(/\.m4a$/.test(rel) ? 'audio' : 'video', { controls: true, preload: 'metadata', src: media(rel, ver), onplay: stopPlay });
+/** Trang có thể vẽ lại lúc này: không gõ dở, không mở hộp thoại, không xem phim. */
+export function quiet() {
+  const a = document.activeElement;
+  return !(S.dirty || document.querySelector('dialog') || (a && a.matches('main textarea, main input:not([type=checkbox]):not([type=range]), main select')) || [...document.querySelectorAll('main video,main audio')].some(e => !e.paused));
 }

@@ -1,6 +1,7 @@
 // VF Studio – các trang. Dữ liệu luôn lấy từ máy chủ; trang chỉ giữ thứ đang mở và thứ đang gõ dở.
 import { $, main, S, P, KIND, PLAY, h, vn, clock, toast, api, act, dialog, audio, play, stopPlay, drawPlayer, playBtn, cur, media, frame, loadProject, keep } from './lib.js';
 import { STORY, loadStory, presetPicker, guessRoles } from './story.js';
+import { FILM, loadFilm } from './film.js';
 
 // ---------- dự án ----------
 async function pageProjects(live = () => true) {
@@ -175,7 +176,7 @@ const JS = { cho: ['Đang chờ', 'warn'], chay: ['Đang chạy', 'ok'], xong: [
 function pageJobs() {
   document.title = 'Hàng đợi · VF Studio'; const act2 = p => act(async () => { await api('/jobs/' + p[0], p[1] || {}); await poll(); });
   const on = S.jobs.filter(j => ['cho', 'chay'].includes(j.status)).sort((a, b) => (b.status === 'chay') - (a.status === 'chay')), off = S.jobs.filter(j => !on.includes(j)).reverse();
-  const row = j => h('div', { className: 'job' }, h('div', { className: 'bar' }, h('span', { className: 'chip ' + JS[j.status][1] }, JS[j.status][0]), h('b', { className: 'grow' }, j.project ? h('a', { href: `#/p/${encodeURIComponent(j.project)}/${{ anh: 'hinh', nhac: 'hinh', xem_thu: 'xuat', xuat: 'xuat', dang: 'dang' }[j.kind] || 'thu'}` }, j.title) : j.title), h('span', { className: 'mute small num' }, j.kind === 'thu' ? `${j.done}/${j.total} câu · ` : j.kind === 'anh' ? `${j.done}/${j.total} · ` : '', j.created.slice(5, 16)),
+  const row = j => h('div', { className: 'job' }, h('div', { className: 'bar' }, h('span', { className: 'chip ' + JS[j.status][1] }, JS[j.status][0]), h('b', { className: 'grow' }, j.project ? h('a', { href: `#/p/${encodeURIComponent(j.project)}/${j.trang || { anh: 'hinh', nhac: 'hinh', tai: 'hinh', nhap: 'hinh', xem_thu: 'xuat', xuat: 'xuat', dang: 'dang' }[j.kind] || 'thu'}` }, j.title) : j.title), h('span', { className: 'mute small num' }, j.kind === 'thu' ? `${j.done}/${j.total} câu · ` : j.kind === 'anh' ? `${j.done}/${j.total} · ` : '', j.created.slice(5, 16)),
     j.status === 'cho' ? [h('button', { className: 'quiet', onclick: act2([j.id + '/move', { delta: -1 }]) }, 'Lên trước'), h('button', { className: 'quiet', onclick: act2([j.id + '/move', { delta: 1 }]) }, 'Lùi lại')] : null,
     ['cho', 'chay'].includes(j.status) ? h('button', { onclick: act2([j.id + '/stop']) }, j.status === 'chay' ? 'Dừng' : 'Bỏ') : null),
     j.status === 'chay' ? h('div', { className: 'meter', style: 'margin-top:10px' }, h('i', { style: `width:${100 * j.done / j.total}%` })) : null,
@@ -186,12 +187,13 @@ function pageJobs() {
 }
 
 // ---------- khung chung ----------
+const pages = () => S.p?.kind === 'truyen' ? STORY : FILM;
 let route = [], lastJobs = '', shownHash = location.hash, token = 0;
 async function poll() {
   const s = await api('/status'); S.jobs = s.jobs; S.gpu = s.gpu;
   $('#gpu').textContent = s.gpu ? `GPU ${vn(s.gpu.used / 1024)}/${vn(s.gpu.total / 1024, 0)} GB` : ''; const n = s.jobs.filter(j => ['cho', 'chay'].includes(j.status)).length; $('#njobs').textContent = n; $('#njobs').hidden = !n;
   const k = JSON.stringify(s.jobs); if (k === lastJobs) return;
-  if (route[0] === 'p' && STORY[route[2]]) { if (await STORY.refresh(route[2])) lastJobs = k; return; }
+  if (route[0] === 'p' && pages()[route[2]]) { if (await pages().refresh(route[2])) lastJobs = k; return; }
   lastJobs = k;
   if (route[0] === 'viec') pageJobs();
   if (route[0] === 'p' && route[2] !== 'loi' && S.p && !document.querySelector('dialog')) { const d = await api('/p/' + encodeURIComponent(S.p.slug)); if (JSON.stringify(d) !== S.seq) { if (S.open) S.takes = await api(`${cur()}/takes/${S.open}`); await refresh(); } }
@@ -199,14 +201,15 @@ async function poll() {
 async function go() {
   if (S.dirty && location.hash !== shownHash) {
     const want = location.hash; history.replaceState(null, '', shownHash);
-    if (!await dialog('Rời trang khi chưa lưu?', h('p', {}, 'Phần lời vừa sửa sẽ mất.'), [['Ở lại', null, 'go'], ['Bỏ thay đổi', true]])) return;
+    if (!await dialog('Rời trang khi chưa lưu?', h('p', {}, 'Phần vừa sửa sẽ mất.'), [['Ở lại', null, 'go'], ['Bỏ thay đổi', true]])) return;
     S.dirty = false; location.hash = want; return;
   }
   shownHash = location.hash; const me = ++token; route = location.hash.replace(/^#\//, '').split('/').map(decodeURIComponent);
   document.querySelectorAll('nav a').forEach(a => { const k = a.getAttribute('href').slice(2); (k === route[0] || (!k && ['', 'p'].includes(route[0]))) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   try {
     if (route[0] === 'p') { if (S.p?.slug !== route[1]) { S.ch = null; S.open = null; S.filter = 'all'; stopPlay(); } S.voices ??= await api('/voices'); await loadProject(route[1]); if (me !== token) return; if (S.p.kind === 'truyen' && route[2] !== 'thu') { await loadStory(); if (me !== token) return; }
-      if (S.p.kind === 'truyen' && STORY[route[2]]) STORY[route[2]](); else route[2] === 'loi' ? drawScript() : drawVoice(); }
+      if (S.p.kind === 'tulieu' && FILM[route[2]]) { await loadFilm(); if (me !== token) return; }
+      if (pages()[route[2]]) pages()[route[2]](); else route[2] === 'loi' ? drawScript() : drawVoice(); }
     else if (route[0] === 'giong') await pageVoices(() => me === token); else if (route[0] === 'viec') pageJobs(); else await pageProjects(() => me === token);
     if (me === token) scrollTo(0, 0);
   } catch (e) { if (me !== token) return; main.replaceChildren(h('div', { className: 'list empty' }, h('p', {}, e.message), h('a', { href: '#/' }, 'Về danh sách dự án'))); }

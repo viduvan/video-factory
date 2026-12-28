@@ -66,9 +66,9 @@ class Lock(BaseModel):
 def router(store: Callable[[str], Store], q, save_upload: Callable) -> APIRouter:
     r = APIRouter()
 
-    def story(slug: str, write: bool = False) -> Store:
+    def story(slug: str, write: bool = False, any_kind: bool = False) -> Store:
         s = store(slug)
-        if s.kind != "truyen":
+        if s.kind != "truyen" and not any_kind:                            # chốt, bản sao, nội dung đăng: phim tư liệu dùng chung
             raise HTTPException(404, "Không tìm thấy truyện")
         if write:
             s._writable()
@@ -112,11 +112,11 @@ def router(store: Callable[[str], Store], q, save_upload: Callable) -> APIRouter
 
     @r.put("/api/p/{slug}/dang")
     def put_publish(slug: str, b: Publish):
-        studio.save_publish(story(slug), b.model_dump()); return {"ok": True}
+        studio.save_publish(story(slug, any_kind=True), b.model_dump()); return {"ok": True}
 
     @r.get("/api/p/{slug}/dang/{n}")
     def get_publish(slug: str, n: int):
-        return studio.publish_text(story(slug), n)
+        return studio.publish_text(story(slug, any_kind=True), n)
 
     @r.post("/api/p/{slug}/file/{kind}", status_code=201)
     def add_file(slug: str, kind: str, file: UploadFile = File(...)):
@@ -178,14 +178,14 @@ def router(store: Callable[[str], Store], q, save_upload: Callable) -> APIRouter
     def lock(slug: str, b: Lock):
         if not b.da_nghe:
             raise ValueError("Hãy nghe hết video trước khi chốt")
-        s = story(slug, True)
+        s = story(slug, True, True)
         if q.active(slug):
-            raise Locked("Truyện này còn việc trong hàng đợi")
+            raise Locked("Dự án này còn việc trong hàng đợi")
         studio.lock_version(s, b.n); return {"ok": True}
 
     @r.post("/api/p/{slug}/ban_sao", status_code=201)
     def copy(slug: str):
-        return {"slug": studio.duplicate(story(slug))}
+        return {"slug": studio.duplicate(story(slug, any_kind=True))}
 
     @r.post("/api/convert")
     def convert(file: UploadFile = File(...)):

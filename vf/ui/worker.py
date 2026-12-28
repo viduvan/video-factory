@@ -52,8 +52,19 @@ def _story(projects: Path, job: dict, step) -> dict:
     from ..core import gen
     from ..story import assist, studio
     from ..voice.store import Store
+    if job["kind"] == "nhap":
+        from ..footage.nhap import nhap
+        dst = projects / Path(job["dich"]).name; step(done=0, total=1, msg="Đang chép giọng, nhạc và cảnh"); note = nhap(projects / job["project"], dst)
+        return {"msg": f"Đã tạo {dst.name}" + (f". {len(note)} điều cần biết: " + "; ".join(note[:6]) if note else ""), "res": {"slug": dst.name}}
     s, fake, kind = Store(projects / job["project"]), os.environ.get("VF_VOICE_ENGINE") == "dummy", job["kind"]
     s._writable()
+    if kind == "tai":
+        from ..footage.tai import download
+        return {"msg": "Đã tải xong. Hãy xem lại dòng nguồn", "res": {"nguon": download(s, job["link"], projects, step)}}
+    if kind in ("xuat", "xem_thu") and s.kind == "tulieu":
+        from ..footage.dung import export
+        v = export(s, job.get("chs"), job.get("name", ""), "thu" if kind == "xem_thu" else "video", step); n = len(v["bad"])
+        return {"msg": f"Đã xuất {v['file']}" + (f", {n} chỗ cần xem lại" if n else ""), "res": {"n": v.get("n")}}
     if kind in ("xuat", "xem_thu"):
         v = studio.export(s, job.get("chs"), job.get("name", ""), "thu" if kind == "xem_thu" else job["loai"], step)
         return {"msg": f"Đã xuất {v['file']}", "res": {"n": v.get("n")}}

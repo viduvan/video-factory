@@ -9,7 +9,7 @@ log = get("vf.ui")
 IDLE_S = 300            # giữ model 5 phút sau việc cuối
 ACTIVE = ("cho", "chay")
 # Mỗi loại việc thuộc một "làn" model. Đổi làn thì tắt tiến trình cũ để trả VRAM; làn rỗng không cần GPU.
-LANE = {"thu": "giong", "nghe_thu": "giong", "vai": "qwen", "dang": "qwen", "anh": "anh", "nhac": "nhac", "xuat": "", "xem_thu": ""}
+LANE = {"thu": "giong", "nghe_thu": "giong", "vai": "qwen", "dang": "qwen", "anh": "anh", "nhac": "nhac", "xuat": "", "xem_thu": "", "tai": "", "nhap": ""}
 # VRAM trống tối thiểu, MB (đo 28/12/2026: VieNeu + Whisper 3 GB, Qwen3-14B 11,3 GB, FLUX.2-klein 5,5 GB, Stable Audio 3,6 GB)
 NEED_MB = {"giong": 4000, "qwen": 12000, "anh": 12000, "nhac": 4500}
 KEEPS = ("giong", "anh")                                                        # làn giữ model trong tiến trình giữa hai việc

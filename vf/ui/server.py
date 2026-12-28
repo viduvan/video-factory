@@ -11,6 +11,7 @@ from ..voice.files import Conflict, write_json, write_text
 from ..voice.library import Library, slugify
 from ..voice.store import Locked, Store, is_project
 from .jobs import Queue, gpu
+from .footage_api import router as footage_router
 from .story_api import router as story_router
 
 STATIC = Path(__file__).parent / "static"
@@ -289,6 +290,7 @@ def create_app(projects: Path, port: int = 8787) -> FastAPI:
         return q.add("nghe_thu", "", "Nghe thử giọng", voice=b.voice, text=b.text, out=out)
 
     app.include_router(story_router(store, q, save_upload))
+    app.include_router(footage_router(projects, store, q, save_upload))
 
     # ---------- hàng đợi ----------
     @app.post("/api/jobs/{jid}/stop")

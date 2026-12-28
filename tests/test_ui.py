@@ -203,3 +203,31 @@ def test_changing_lane_restarts_the_worker(web, tale):
     wait(web, web.post(f"/api/p/{tale}/record", json={"mode": "thieu"}).json()["id"]); a = q.proc.pid
     run_job(web, tale, kind="xem_thu"); assert q.proc.pid == a                                      # xuất không cần GPU: giữ model giọng
     run_job(web, tale, kind="nhac"); assert q.proc.pid != a and q.lane == "nhac"
+
+
+def test_film_by_api(web, monkeypatch):
+    s = film(web, "Trống dồn dập vang lên.\nNgười dân kéo về.\n\nMùa thu tới."); web.put(f"/api/p/{s}/config", json={"voice": "co_san:A"})
+    u = f"/api/p/{s}/phim"; v = web.get(u).json(); assert v["bad"] and v["moc"] is None and not v["nhap_duoc"]
+    assert web.post(u + "/viec", json={"kind": "xuat"}).status_code == 422 and web.post(u + "/viec", json={"kind": "tai", "link": "https://a.b/c"}).status_code == 422
+    wait(web, web.post(f"/api/p/{s}/record", json={"mode": "thieu"}).json()["id"])
+    clip, tone = web.root / "a.mp4", web.root / "b.wav"
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "testsrc2=s=320x180:r=24:d=30", str(clip)], check=True)
+    subprocess.run(["ffmpeg", "-y", "-v", "error", "-f", "lavfi", "-i", "sine=f=220:d=15", str(tone)], check=True)
+    up = lambda kind, p: web.post(f"{u}/file/{kind}", files={"file": (p.name, p.read_bytes())})
+    k = up("nguon", clip).json()["nguon"]; m = up("nhac", tone).json()["file"]; assert up("nguon", tone).status_code == 422 and up("la", tone).status_code == 404
+    g = web.post(u + "/do_hoa", json={"ten": "Số", "canh": {"type": "title", "data": {"title": "774%"}}}).json()["nguon"]; assert web.post(u + "/do_hoa", json={"ten": "Số", "canh": {"type": "scene3d"}}).status_code == 422
+    e = web.get(u).json()["etag"]; body = {"etag": e, "sua": {"canh": {"0000": [{"nguon": k, "p": 0}], "0100": [{"nguon": g, "p": 0}]}, "nhac": {"0": {"file": m}}, "nguon": {k: {"ghi": "Của tôi"}}}}
+    assert web.put(u, json=body).status_code == 200 and web.put(u, json=body).status_code == 409
+    assert web.get(u + "/khung", params={"nguon": k, "giay": 3}).headers["content-type"] == "image/jpeg" and web.get(u + "/khung", params={"nguon": "x"}).status_code == 404
+    v = web.get(u).json(); assert not v["bad"] and v["moc"]["T"] > 3
+    j = wait(web, web.post(u + "/viec", json={"kind": "xuat"}).json()["id"], sec=60); n = j["res"]["n"]; v = web.get(u).json()["versions"][0]
+    assert n == 1 and v["ca_phim"] and all(x["ok"] for x in v["do"]), v["do"]
+    assert web.post(f"/api/p/{s}/chot", json={"n": n, "da_nghe": True}).status_code == 200
+    assert web.put(u, json={"etag": "", "sua": {}}).status_code == 423 and web.get(u).json()["locked"]
+    assert web.post(f"/api/p/{s}/ban_sao").status_code == 201
+
+
+def test_old_film_is_only_read(web):
+    s = film(web); (web.root / s / "cong_cu").mkdir(); (web.root / s / "cong_cu/kich_hinh.py").write_text("N={}")
+    before = sorted(p.name for p in (web.root / s).rglob("*")); assert web.get(f"/api/p/{s}/phim").json()["nhap_duoc"]
+    assert sorted(p.name for p in (web.root / s).rglob("*")) == before
