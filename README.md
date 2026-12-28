@@ -49,6 +49,14 @@ vf footage nhap projects/<phim cũ> projects/<phim mới>   # nạp phim làm b�
 ```
 `vf run` / `vf agents run` dùng lượt thu đã chọn trong VF Studio khi mọi câu của truyện đã thu.
 
+**Docu, motion, puppet:** bấm "+ Loại khác". Mỗi dự án có các mục: Dựng phim (ảnh mẫu, clip từng cảnh, đội agent), Nội dung (sửa thẳng `scenes.json`, `motion.json`, `script.txt`…,
+máy kiểm cú pháp khi lưu), Cấu hình (giữ nguyên ghi chú trong `project.yaml`), Giọng AI Studio, Kiểm tra & đăng. Với docu, bạn duyệt hoặc trả về ngay trên trang; đội agent làm tiếp sau đó.
+
+**Kho tư liệu** (`projects/_kho/`): mọi giọng, nhạc, ảnh, cảnh và bản phim máy tạo ra được ghi vào `kho.db` (SQLite), file nằm cạnh đó.
+Phim nào cần thứ đã có thì lấy ra dùng, không tạo lại. Trang Kho tư liệu cho tìm không dấu, xem, nghe và đưa vào phim khác. Kho thay cho `.vfcache` trong từng dự án:
+tư liệu cũ được nhận vào kho một lần bằng liên kết cứng, thư mục `.vfcache` cũ vẫn còn nguyên. Muốn chuyển hoặc sao lưu, chép cả thư mục `_kho`.
+Mỗi lần `vf run` hoặc `vf agents run` dựng xong, phim được giữ thành `ban_xuat/v<N>_….mp4`; `out/` chỉ là chỗ làm việc.
+
 Nhật ký các việc nặng: `projects/_studio/tien_trinh.log`. Thiết kế: `docs/superpowers/specs/2026-12-28-vf-studio-ui-design.md`.
 
 ## Cấu trúc
@@ -57,7 +65,7 @@ vf/
 ├─ config.py              project.yaml schema (pydantic) + merge preset
 ├─ cli.py                 vf run | init | info
 ├─ core/
-│  ├─ cache.py            cache theo nội dung (hash)
+│  ├─ kho.py              kho tư liệu: SQLite + file, dùng chung mọi phim
 │  ├─ ffmpeg.py           wrapper ffmpeg/ffprobe
 │  ├─ tts/                interface + registry + service (song song, cache, QC, retry)
 │  │  └─ providers/       dummy (test) · gemini · edge   ← thêm engine = thêm 1 file

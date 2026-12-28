@@ -124,7 +124,10 @@ Trình duyệt ⇄ vf/ui (FastAPI, 127.0.0.1:8787) ⇄ hàng đợi ⇄ tiến t
 - **Lệnh mở:** `vf ui`, tự mở trình duyệt. Cổng 8000 trên máy đang có chương trình khác dùng, nên mặc định là 8787.
 
 ### Dữ liệu
-File trên đĩa là nguồn duy nhất, không dùng cơ sở dữ liệu. Vì vậy Claude Code và UI sửa được cùng một phim.
+Kịch bản, cấu hình và lựa chọn của mỗi phim nằm trong file ở thư mục phim, nên Claude Code và UI sửa được cùng một phim.
+
+**Đổi ngày 28/12/2026 theo yêu cầu của người dùng:** tư liệu máy tạo ra không còn nằm trong `.vfcache` của từng phim mà vào kho chung `projects/_kho/`:
+`kho.db` (SQLite) ghi loại, khoá, mô tả, cách tạo, phim nào dùng; file âm thanh, hình, phim để ngoài SQLite vì có file hàng trăm MB. Lượt thu và bản xuất vẫn ở thư mục phim, kho ghi đường dẫn tới chúng.
 
 | File trong thư mục phim | Nội dung |
 |---|---|

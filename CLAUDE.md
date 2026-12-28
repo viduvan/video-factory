@@ -6,10 +6,11 @@ làm phần việc nặng; bạn điều phối, chấm bản cuối và ra lệ
 ## Lệnh
 | Việc | Lệnh |
 |---|---|
-| Chạy / chạy tiếp (có cache, chỉ phần đổi mới chạy lại) | `vf agents run <project.yaml>` |
+| Chạy / chạy tiếp (chỉ phần đổi mới chạy lại; thứ đã tạo lấy từ kho `projects/_kho/`) | `vf agents run <project.yaml>` |
 | Trạng thái task + cổng duyệt đang chờ | `vf review status <project.yaml>` |
 | Đóng gói bằng chứng để review | `vf review pack <project.yaml>` → đọc `out/review/REVIEW.md` |
 | Duyệt / trả về | `vf agents approve <project.yaml> --note "…"` / `vf agents reject <project.yaml> --note "…"` |
+| Giao diện web trên máy (mọi loại dự án) | `vf ui` · bản xuất nằm ở `ban_xuat/v<N>_…`, `out/` bị ghi đè mỗi lần dựng |
 | Danh sách agent | `vf agents list` · test: `pytest -q` |
 | Video đồ hoạ chuyển động | `/gen-video "<chủ đề>" --style …` · `vf motion styles` · `vf motion stills <project>` · schema: `docs/MOTION_SCHEMA.md` |
 | Hoạt hình nhân vật 2D lịch sử | `/phim-su-2d "<chủ đề>"` · `vf puppet new/check/stills` · `vf run` |
