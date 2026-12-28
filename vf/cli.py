@@ -23,6 +23,8 @@ def run(project: Path = typer.Argument(..., help="path/to/project.yaml"),
         from .motion.pipeline import run_motion as go
     elif proj.type == "puppet":
         from .puppet.pipeline import run_puppet as go
+    elif proj.type == "footage":
+        from .footage.dung import run_footage as go
     else:
         from .docu.pipeline import run_docu as go
     typer.echo(json.dumps(go(proj, stages), ensure_ascii=False, indent=2))
@@ -182,6 +184,21 @@ def motion_stills(project: Path):
     from .motion.pipeline import run_motion
     r = run_motion(config.load(project), {"stills"})
     typer.echo(json.dumps(r, ensure_ascii=False, indent=2))
+
+
+footage_app = typer.Typer(help="Phim tư liệu: lời đọc + phim.json + giọng đã thu (dựng bằng vf run)")
+app.add_typer(footage_app, name="footage")
+
+
+@footage_app.command("moc")
+def footage_check(folder: Path = typer.Argument(...)):
+    """Tính mốc và liệt kê chỗ cần sửa, không dựng hình."""
+    from .footage.dung import plan
+    from .voice.store import Store
+    _, m, bad = plan(Store(folder))
+    typer.echo(f"Dài {int(m['T'] // 60)}:{m['T'] % 60:04.1f}, {len(m['O'])} mục lời, {len(m['S'])} cảnh, {len(bad)} chỗ cần xem")
+    for x in bad:
+        typer.echo(f"- {x['id']}: {x['msg']}" if x["id"] else f"- {x['msg']}")
 
 
 tts_app = typer.Typer(help="Voice helpers (AI Studio / inbox workflow)")
