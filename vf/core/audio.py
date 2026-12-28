@@ -45,7 +45,8 @@ def assemble(rendered, out_wav: Path, lead_in: float = 0.8, tail: float = 1.5) -
             start = t
             w.writeframes(frames)
             t += n / SR
-            cues.append(Cue(start, t, r.line.text, "Narr" if r.line.role == "narrator" else "Dial",
+            cues.append(Cue(start, t, r.line.meta.get("orig", r.line.text),      # phụ đề giữ chữ gốc, không dùng chữ đã đổi cho máy đọc
+                            "Narr" if r.line.role == "narrator" else "Dial",
                             r.line.role, r.line.id))
             silence(r.line.pause_after)
         silence(tail)

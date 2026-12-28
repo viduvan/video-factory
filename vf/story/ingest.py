@@ -5,7 +5,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from ..core.tts import Line
 
-ROLE_TAG = re.compile(r"^\[(?P<role>[^\]]{1,30})\]\s*(?P<text>.+)$")   # "[Lan] Em đi đây." -> role Lan
+CUES = ("cười", "thở dài", "hắng giọng")          # sắc thái VieNeu v3 đọc được, viết trong ngoặc vuông: không phải tên vai
+CUE_TAG = re.compile(r"\[(?:" + "|".join(CUES) + r")\]\s*", re.I)
+ROLE_TAG = re.compile(r"^\[(?!(?:" + "|".join(CUES) + r")\])(?P<role>[^\]]{1,30})\]\s*(?P<text>.+)$", re.I)   # "[Lan] Em đi đây." -> role Lan
 
 
 @dataclass
@@ -16,8 +18,37 @@ class Chapter:
 
 def read_text(path: Path) -> str:
     if path.suffix.lower() == ".docx":
-        raise NotImplementedError("docx: add python-docx reader")   # TODO engine phase
-    return path.read_text(encoding="utf-8")
+        return read_docx(path)
+    return decode(path.read_bytes())
+
+
+def decode(raw: bytes) -> str:
+    if raw[:2] in (b"\xff\xfe", b"\xfe\xff"):
+        return raw.decode("utf-16")
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise ValueError("File chữ không phải UTF-8. Hãy lưu lại dạng UTF-8 (hoặc .docx) rồi mở lại") from None
+
+
+def read_docx(path) -> str:
+    """Mỗi đoạn Word thành một đoạn truyện. Chỉ dùng thư viện chuẩn."""
+    import zipfile
+    from xml.etree import ElementTree as ET
+    w = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
+    try:
+        with zipfile.ZipFile(path) as z:
+            info = z.getinfo("word/document.xml")
+            if info.file_size > 200_000_000:
+                raise ValueError("File Word quá lớn")
+            body = ET.fromstring(z.read(info)).find(f"{w}body")
+    except (zipfile.BadZipFile, KeyError, ET.ParseError):
+        raise ValueError("Không đọc được file Word này (cần .docx)") from None
+    out = []
+    for p in body.iter(f"{w}p"):
+        t = "".join(x.text or "" if x.tag == f"{w}t" else "\n" if x.tag in (f"{w}br", f"{w}cr") else " " if x.tag == f"{w}tab" else "" for x in p.iter())
+        out += [s.strip() for s in t.split("\n") if s.strip()]
+    return "\n\n".join(out)
 
 
 def normalize(t: str) -> str:
