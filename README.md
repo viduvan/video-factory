@@ -35,8 +35,13 @@ vf ui                      # mở http://127.0.0.1:8787, Ctrl+C để tắt
 và nhạc (file của bạn hoặc Stable Audio) → xem thử 1 phút → xuất cả truyện, vài chương, hoặc chia tập → đo chất lượng, soạn nội dung YouTube, chốt bản.
 Mỗi lần xuất là một file mới trong `projects/<truyện>/ban_xuat/`. Bản chốt khoá truyện; muốn sửa tiếp thì tạo bản sao.
 
-**Phim tư liệu:** trên giao diện mới có kịch bản và phòng thu. Hình, nhạc, chữ khai trong `phim.json` (cấu trúc: đầu file `vf/footage/phim.py` và
-`docs/superpowers/plans/2026-12-28-vf-studio-giai-doan-3.md`), rồi dựng bằng lệnh:
+**Phim tư liệu (trọn gói):** kịch bản và phòng thu → **Hình**: thêm phim, ảnh từ máy, tải YouTube, hoặc dùng mẫu đồ hoạ; bấm vào một từ để đổi hình đúng lúc từ đó được đọc
+→ **Nhạc & chữ**: nhạc và thẻ theo chương; bấm vào một từ để hiện ngày, chữ lớn, tiếng động → **Xuất**: xem thử 540p, bản đầy đủ 1080p, cả phim hoặc vài chương → đo, bấm vào chỗ chưa đạt để xem, chốt.
+Sửa lời làm mất từ đã gắn thì cảnh hiện "Gắn lại". Phim làm bằng script riêng (có `cong_cu/kich_hinh.py`): mở bước Hình, bấm "Chuyển sang VF Studio"; phim cũ giữ nguyên.
+Tải YouTube cần `yt-dlp`; quyền dùng video do bạn tự bảo đảm.
+
+Lớp đồ hoạ riêng: đặt `do_hoa/mau.js` (`const CANH = {ten: (l, k) => html}`, l là giây từ đầu cảnh, k("cụm từ") là giây cụm từ được đọc) và `do_hoa/mau.css` trong thư mục phim.
+Mọi thứ nằm trong `phim.json` (cấu trúc: đầu file `vf/footage/phim.py`), nên cũng sửa và dựng được bằng lệnh:
 ```bash
 vf footage moc projects/<phim>            # độ dài, số cảnh, chỗ cần sửa (chưa dựng hình)
 vf run projects/<phim>/project.yaml       # ra ban_xuat/v1_….mp4, có đo chất lượng
