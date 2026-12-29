@@ -289,7 +289,18 @@ def create_app(projects: Path, port: int = 8787) -> FastAPI:
     # ---------- kho giọng ----------
     @app.get("/api/voices")
     def voices():
-        return lib.list()
+        used = lib.used_in(); return [{**v, "dung": used.get(v["ref"], [])} for v in lib.list()]
+
+    @app.delete("/api/voices/{ref}")
+    def delete_voice(ref: str):
+        films, jobs = lib.used_in().get(ref, []), q.list()
+        if any(j["status"] in ("cho", "chay") and (j.get("voice") == ref or j["project"] in films) for j in jobs):
+            raise Conflict("Giọng này đang được dùng trong hàng đợi. Hãy chờ xong hoặc dừng việc đó rồi xoá")
+        lib.remove(ref)
+        for j in jobs:                                                   # bản nghe thử cũng mang giọng này
+            if j["kind"] == "nghe_thu" and j.get("voice") == ref:
+                (projects / j["out"]).unlink(missing_ok=True)
+        return {"ok": True}
 
     @app.post("/api/voices/source", status_code=201)
     def upload(file: UploadFile = File(...)):

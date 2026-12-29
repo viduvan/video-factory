@@ -48,7 +48,7 @@ const record = body => act(async () => { await api(cur() + '/record', body); toa
 async function refresh() { await loadProject(S.p.slug); keep(drawVoice); }
 
 function drawVoice() {
-  const p = S.p, lines = p.lines.filter(x => x.tt !== 'goc'), todo = lines.filter(FILTER.todo[1]).length, busy = new Set(p.busy), noVoice = !p.config.voice;
+  const p = S.p, lines = p.lines.filter(x => x.tt !== 'goc'), todo = lines.filter(FILTER.todo[1]).length, busy = new Set(p.busy), noVoice = !p.config.voice || !!S.voices && !S.voices.some(x => x.ref === p.config.voice);
   const chs = [...new Set(p.lines.map(x => x.ch))]; if (S.ch != null && !chs.includes(S.ch)) S.ch = null;
   if (S.ch == null && p.lines.length > 300) S.ch = chs[0];
   const count = c => { const L = lines.filter(x => c == null || x.ch === c); return `${L.filter(x => x.tt === 'dat').length}/${L.length}`; };
@@ -161,11 +161,16 @@ async function tryVoice(ref, text) {
   const j = await api('/voices/try', { voice: ref, ...(text ? { text } : {}) }); toast('Đang đọc thử. Lần đầu phải nạp model nên lâu hơn');
   for (;;) { await new Promise(r => setTimeout(r, 700)); await poll(); const x = S.jobs.find(y => y.id === j.id); if (!x || ['loi', 'dung', 'ngat'].includes(x.status)) throw Error(x?.msg || 'Không đọc thử được'); if (x.status === 'xong') return play('/media/' + j.out, 'thu' + j.id, 'Nghe thử: ' + (S.voices.find(v => v.ref === ref)?.name || '')); }
 }
+async function dropVoice(v) {
+  const yes = await dialog(`Xoá giọng “${v.name}”?`, h('div', {}, h('p', {}, 'Mẫu giọng, file đã tải lên và các bản nghe thử sẽ bị xoá hẳn, không lấy lại được. Các câu đã thu và phim đã xuất vẫn còn.'),
+    v.dung.length ? h('div', { className: 'note' }, `Đang được chọn trong: ${v.dung.join(', ')}. Muốn thu thêm câu cho phim đó thì phải chọn giọng khác.`) : null), [['Giữ lại', null], ['Xoá giọng', true, 'danger']]);
+  if (!yes) return; stopPlay(); await api('/voices/' + encodeURIComponent(v.ref), undefined, 'DELETE'); toast(`Đã xoá giọng ${v.name}`); await pageVoices();
+}
 async function pageVoices(live = () => true) {
   S.voices = await api('/voices'); if (!live()) return; document.title = 'Kho giọng · VF Studio';
   const clones = S.voices.filter(x => x.kind === 'clone'), pre = S.voices.filter(x => x.kind !== 'clone');
   const text = h('input', { placeholder: 'Câu đọc thử (để trống sẽ dùng câu mẫu)', maxLength: 400, style: 'width:100%', 'aria-label': 'Câu đọc thử' });
-  const row = v => h('div', { className: 'voice' }, v.wav ? playBtn('/media/' + v.wav, v.ref, 'Mẫu gốc: ' + v.name) : h('span'), h('div', {}, h('b', {}, v.name), h('div', { className: 'small mute' }, v.kind === 'clone' ? `Giọng của ${v.owner}, đã đồng ý · mẫu ${vn(v.end - v.start)} giây từ ${v.source}` : v.description)), h('button', { onclick: act(() => tryVoice(v.ref, text.value.trim())) }, 'Đọc thử'));
+  const row = v => h('div', { className: 'voice' }, v.wav ? playBtn('/media/' + v.wav, v.ref, 'Mẫu gốc: ' + v.name) : h('span'), h('div', {}, h('b', {}, v.name), h('div', { className: 'small mute' }, v.kind === 'clone' ? `Giọng của ${v.owner}, đã đồng ý · mẫu ${vn(v.end - v.start)} giây từ ${v.source}` : v.description)), h('div', { className: 'bar' }, h('button', { onclick: act(() => tryVoice(v.ref, text.value.trim())) }, 'Đọc thử'), v.kind === 'clone' ? h('button', { 'aria-label': 'Xoá giọng ' + v.name, onclick: act(() => dropVoice(v)) }, 'Xoá') : null));
   let src = null; const aud = h('audio', { controls: true, style: 'width:100%' }), a = h('input', { type: 'number', min: 0, step: 0.1, value: 0 }), n = h('input', { type: 'number', min: 3, max: 8, step: 0.1, value: 6 }), name = h('input', { maxLength: 80 }), who = h('input', { maxLength: 80 }), ck = h('input', { type: 'checkbox' }), part = h('div', { hidden: true });
   const hear = () => { stopPlay(); aud.currentTime = +a.value; aud.play(); const end = +a.value + +n.value, f = () => { if (aud.currentTime >= end) { aud.pause(); } if (aud.paused) aud.removeEventListener('timeupdate', f); }; aud.addEventListener('timeupdate', f); };
   const file = h('input', { type: 'file', accept: 'audio/*,video/*', onchange: act(async () => { if (!file.files[0]) return; const f = new FormData(); f.append('file', file.files[0]); info.textContent = 'Đang chép file…'; try { src = await api('/voices/source', f); info.textContent = `Dài ${clock(src.seconds)}. Tua tới chỗ chỉ có một giọng nói rõ, không nhạc nền.`; aud.src = '/media/' + src.source.split('/').map(encodeURIComponent).join('/'); part.hidden = false; } catch (e) { info.textContent = ''; throw e; } }) });

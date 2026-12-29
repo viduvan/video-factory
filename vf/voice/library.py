@@ -1,6 +1,6 @@
 """Kho giọng: giọng VieNeu có sẵn + giọng nhân bản có ghi chủ giọng và sự đồng ý (projects/_giong/)."""
 from __future__ import annotations
-import importlib.util, json, re, time, unicodedata, uuid
+import importlib.util, json, re, shutil, time, unicodedata, uuid
 from functools import lru_cache
 from pathlib import Path
 from ..core.ffmpeg import duration, run
@@ -55,6 +55,24 @@ class Library:
                 "wav": f"_giong/{gid}/mau.wav"}
         write_json(d / "giong.json", info)
         return info
+
+    def used_in(self) -> dict[str, list[str]]:
+        """{ref: [phim đang chọn giọng đó]}."""
+        out: dict[str, list[str]] = {}
+        for f in sorted(self.root.parent.glob("[!._]*/giong/cau_hinh.json")):
+            c = read_json(f, {})
+            for ref in {c.get("voice"), *c.get("roles", {}).values()} - {None, ""}:
+                out.setdefault(ref, []).append(f.parent.parent.name)
+        return out
+
+    def remove(self, ref: str) -> None:
+        """Xoá hẳn giọng nhân bản: mẫu giọng, và file đã tải lên nếu không giọng nào khác lấy từ đó."""
+        v = next((x for x in self.clones() if x["ref"] == ref), None)
+        if v is None:
+            raise ValueError("Chỉ xoá được giọng nhân bản đang có trong kho")
+        shutil.rmtree(self.root / ref.partition(":")[2])
+        if not any(x["source"] == v["source"] for x in self.clones()):
+            (self.root / "_nguon" / Path(v["source"]).name).unlink(missing_ok=True)
 
     def resolve(self, ref: str) -> dict:
         """Tham số cho engine: {"voice": tên} hoặc {"ref_audio": đường dẫn}."""

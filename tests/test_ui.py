@@ -120,6 +120,14 @@ def test_voice_library(web, tmp_path):
     j = web.post("/api/voices/try", json={"voice": v["ref"]}).json()
     wait(web, j["id"])
     assert web.get("/media/" + j["out"]).status_code == 200
+    v2 = web.post("/api/voices", json={**b, "name": "Khác", "consent": True}).json()
+    s = web.post("/api/projects", json={"kind": "tulieu", "title": "Phim A", "text": "Câu một."}).json()["slug"]; web.put(f"/api/p/{s}/config", json={"voice": v["ref"]})
+    row = lambda r: next((x for x in web.get("/api/voices").json() if x["ref"] == r), None); assert row(v["ref"])["dung"] == [s] and row(v2["ref"])["dung"] == []
+    drop = lambda r: web.delete(f"/api/voices/{r}").status_code
+    add = web.app.state.queue.list; web.app.state.queue.list = lambda: [{"status": "cho", "kind": "thu", "project": s}]; assert drop(v["ref"]) == 409; web.app.state.queue.list = add
+    assert drop("co_san:A") == 422 and drop("clone:..") == 422 and drop(v["ref"]) == 200 and row(v["ref"]) is None and drop(v["ref"]) == 422
+    assert web.get("/media/" + v["wav"]).status_code == 404 and web.get("/media/" + j["out"]).status_code == 404 and web.get("/media/" + r["source"]).status_code == 200      # file nguồn còn giọng khác dùng
+    assert drop(v2["ref"]) == 200 and web.get("/media/" + r["source"]).status_code == 404
 
 
 # ---------- truyện audio trọn gói ----------
