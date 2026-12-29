@@ -149,3 +149,14 @@ def test_publish_drops_invented_claims(tale):
     assert studio.publish_info(s)["tags"] == ["truyện nghe"]
     with pytest.raises(ValueError):
         assist.write_publish(s, FakeLLM(queue=["[]"]))
+
+
+def test_story_without_music_has_no_long_silence_at_the_end(tmp_path):
+    """Nghỉ cuối chương từng cộng dồn với đuôi phim thành 4 giây lặng, truyện không nhạc không chốt được."""
+    import numpy as np, soundfile as sf
+    from vf.story import studio
+    (tmp_path / "giong/cau").mkdir(parents=True); t = np.arange(48000) / 48000
+    for i in "ab":
+        sf.write(str(tmp_path / f"giong/cau/{i}.wav"), .3 * np.sin(2 * np.pi * 220 * t), 48000)
+    cues, total = studio.join_voice([({"id": i, "t": "Câu.", "role": "narrator"}, 4.0) for i in "ab"], tmp_path, tmp_path / "ra.wav")
+    assert cues[1].start - cues[0].end < 4 and 1.5 < total - cues[1].end < 3

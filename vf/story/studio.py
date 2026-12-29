@@ -119,7 +119,7 @@ def _trim(a: np.ndarray) -> np.ndarray:
     return a[max(0, loud[0] - pad):loud[-1] + pad] if len(loud) else a
 
 
-def join_voice(items: list[tuple[dict, float]], root: Path, out: Path, speed: float = 1.0, lead: float = 0.8, tail: float = 1.5) -> tuple[list[Cue], float]:
+def join_voice(items: list[tuple[dict, float]], root: Path, out: Path, speed: float = 1.0, lead: float = 0.8, tail: float = 2.5) -> tuple[list[Cue], float]:
     """Ghi thẳng ra đĩa từng câu (truyện nhiều giờ không nằm hết trong RAM); mỗi giọng được đưa về cùng độ to."""
     import soundfile as sf
     raw = out.with_name("giong_goc.wav"); cues, n = [], 0
@@ -133,7 +133,8 @@ def join_voice(items: list[tuple[dict, float]], root: Path, out: Path, speed: fl
             a = _level(_trim(_load(root / "giong/cau" / f"{x['id']}.wav")), -19); s = n
             put(a)
             cues.append(Cue(s / SR / speed, n / SR / speed, CUE_TAG.sub("", x["t"]).strip(), "Narr" if x["role"] == "narrator" else "Dial", x["role"], x["id"]))
-            hush(min(pause, MAX_PAUSE * speed))
+            if x is not items[-1][0]:                                # sau câu cuối chỉ có đuôi phim, không cộng thêm nghỉ chương
+                hush(min(pause, MAX_PAUSE * speed))
         hush(tail)
     if speed != 1.0:
         run(["-i", raw, "-af", f"atempo={speed}", "-c:a", "pcm_s16le", out]); raw.unlink()
