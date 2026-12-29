@@ -72,6 +72,7 @@ Người dùng giao phần kỹ thuật; đây là lựa chọn của Claude.
 |---|---|
 | **Dự án** | Xem mọi video trong `projects/`; bấm **+ Truyện audio** hoặc **+ Phim tư liệu**; thấy bước còn thiếu. Bản đã chốt chỉ xem |
 | **Kho giọng** | Chọn giọng VieNeu có sẵn, hoặc clone: tải audio/video, chọn đoạn 3–8 giây, nghe thử, đặt tên, ghi giọng của ai và đã được đồng ý. Giọng clone xoá được; xoá là mất hẳn mẫu giọng, câu đã thu vẫn còn |
+| **Hướng dẫn** | Các bước cho từng loại phim, giọng nhân bản, và cách xử lý khi gặp lỗi |
 | **Hàng đợi** | Xem tiến độ, nhật ký, dừng việc, sắp thứ tự để máy chạy qua đêm |
 | **Bảng `vf`** | Docu, motion, puppet: sửa cấu hình, chạy, contact sheet, nhập giọng AI Studio. Docu thêm duyệt/trả về; motion/puppet thêm ảnh mẫu từng cảnh |
 
