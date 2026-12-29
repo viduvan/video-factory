@@ -246,8 +246,20 @@ def todo(store: Store, chs: list[int] | None = None) -> list[dict]:
     return [x for x in store.view()["lines"] if (chs is None or x["ch"] in chs) and x["tt"] not in ("dat", "thap", "goc")]
 
 
-def export(store: Store, chs: list[int] | None = None, name: str = "", kind: str = "video", say=lambda **k: None) -> dict:
-    """kind: video | am_thanh | thu (xem thử 1 phút, 540p, không đánh số phiên bản)."""
+def quick_background(store: Store) -> dict:
+    """Nền cho “Làm nhanh”: ảnh hoặc clip đang chọn nếu dùng được, còn lại là một màu. Không bao giờ chờ AI vẽ."""
+    nen = settings(store)["nen"]; want = {"anh": IMAGE, "clip": VIDEO}.get(nen["kieu"], set())
+    files = [f for f in nen["files"] if Path(f).suffix.lower() in want and (store.root / f).exists()]
+    return {**nen, "files": files} if files else {**nen, "kieu": "mau", "files": []}
+
+
+def doubtful(store: Store) -> list[dict]:
+    """Câu máy nghe thấy lệch lời mà bạn chưa nghe xác nhận hay tự chọn lượt."""
+    return [x for x in store.view()["lines"] if x["tt"] == "thap" and not x["da_nghe"] and not x["nguoi_chon"]]
+
+
+def export(store: Store, chs: list[int] | None = None, name: str = "", kind: str = "video", say=lambda **k: None, nen: dict | None = None) -> dict:
+    """kind: video | am_thanh | thu (xem thử 1 phút, 540p, không đánh số phiên bản). nen: dùng nền này thay cho cài đặt."""
     store._writable()
     lines, pauses = store.lines(), store.pauses(); names = store.chapters(lines)
     pick = [(x, p) for x, p in zip(lines, pauses) if chs is None or x["ch"] in chs]
@@ -268,6 +280,7 @@ def export(store: Store, chs: list[int] | None = None, name: str = "", kind: str
         if bad:
             raise ValueError(f"Còn {len(bad)} câu chưa thu hoặc cần thu lại")
     cfg, cache, total_steps = settings(store), kho.of(store.root), 5
+    cfg["nen"] = nen or cfg["nen"]
     v = store.proj.video
     if kind == "thu":
         v = v.model_copy(update={"width": 960, "height": 540})
@@ -281,7 +294,7 @@ def export(store: Store, chs: list[int] | None = None, name: str = "", kind: str
         bed = None
         if cfg["nhac"]["bat"] and cfg["nhac"]["files"]:
             bed = tmp / "nhac.wav"; music_bed([store.root / f for f in cfg["nhac"]["files"]], total, bed)
-        mixed = A.mix(tmp / "giong.wav", tmp / "tron.wav", bed, cfg["nhac"]["gain"], cfg["nhac"]["duck"], store.proj.audio.loudness_lufs)
+        mixed = A.mix_long(tmp / "giong.wav", tmp / "tron.m4a", bed, cfg["nhac"]["gain"], cfg["nhac"]["duck"], store.proj.audio.loudness_lufs)
         subs = S.no_overlap(S.split_long(cues, store.proj.subs.max_chars))
         srt = S.write_srt(subs, tmp / "phu_de.srt")
         starts: dict[int, float] = {}
@@ -289,10 +302,10 @@ def export(store: Store, chs: list[int] | None = None, name: str = "", kind: str
             starts.setdefault(x["ch"], 0.0 if not starts else c.start)
         if kind == "am_thanh":
             step(3, "Nén âm thanh"); film = tmp / "ban.m4a"
-            run(["-i", mixed, "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", film])
+            run(["-i", mixed, "-c:a", "copy", "-movflags", "+faststart", film])
         else:
             step(2, "Dựng hình"); bg = background(store, cfg["nen"], starts, total + 1, v, cache, tmp)
-            step(3, "Ghép video"); film = R.mux(bg, mixed, tmp / "ban.mp4", srt if store.proj.subs.srt else None)
+            step(3, "Ghép video"); film = R.mux(bg, mixed, tmp / "ban.mp4", srt if store.proj.subs.srt else None, copy_audio=True)
         if kind == "thu":
             film.replace(out / "xem_thu.mp4")
             return {"file": "ban_xuat/xem_thu.mp4"}
