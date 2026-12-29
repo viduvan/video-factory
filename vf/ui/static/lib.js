@@ -47,9 +47,11 @@ export function dialog(title, body, buttons) {
 // ---------- máy nghe ----------
 export const audio = new Audio();
 export const P = { key: null, label: '', next: null };
+/** Câu đã thu được phát theo tốc độ đang chọn của phim, giống lúc xuất; mẫu giọng và nhạc phát nguyên. */
+export const pace = url => { audio.defaultPlaybackRate = audio.playbackRate = /\/giong\/(cau|luot)\//.test(url) ? S.p?.toc || 1 : 1; };
 export function play(url, key, label, next = null) {
   if (P.key === key && audio.src) { P.next = next || P.next; audio.paused ? audio.play() : audio.pause(); return; }
-  Object.assign(P, { key, label, next }); audio.src = url;
+  Object.assign(P, { key, label, next }); pace(url); audio.src = url;
   audio.play().catch(e => { if (e.name !== 'AbortError') toast('Không phát được file này', true); });
 }
 export function stopPlay() { audio.pause(); audio.removeAttribute('src'); Object.assign(P, { key: null, next: null }); drawPlayer(); }

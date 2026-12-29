@@ -22,6 +22,7 @@ class Film:
         self.store, self.root = store, store.root
         raw = F.read_json(self.root / "phim.json", {})
         self.d = {**RONG, **raw, "nhip": {**NHIP, **raw.get("nhip", {})}, "am": {**AM, **raw.get("am", {})}}
+        self.d["nhip"]["toc"] = round(self.d["nhip"]["toc"] * store.speed(), 4)         # mốc, hình, chữ đều tính từ đây nên tự khớp
         self.d["chuong"] = {int(k): ({"ten": v} if isinstance(v, str) else v) for k, v in self.d["chuong"].items()}
         self.d["nhac"] = {int(k): v for k, v in self.d["nhac"].items()}
 

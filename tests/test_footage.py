@@ -101,3 +101,11 @@ def test_run_by_command(film):
     from vf import config
     from vf.footage.dung import run_footage
     p = config.load(film / "project.yaml"); assert p.type == "footage" and run_footage(p)["n"] == 1
+
+
+def test_reading_speed_moves_words_and_pictures_together(film):
+    s = Store(film); _, a, _ = dung.plan(s); s.save_config({"toc_do": 1.25}); _, b, bad = dung.plan(Store(film))
+    x, y = ([o for o in m["O"] if o.get("t")][0] for m in (a, b))
+    assert y["d"] == pytest.approx(x["d"] / 1.25, rel=1e-3) and b["T"] < a["T"]
+    assert [t for _, t in y["w"]] == pytest.approx([t / 1.25 for _, t in x["w"]], abs=.01)
+    assert [o["d"] for o in b["O"] if o.get("goc")] == [o["d"] for o in a["O"] if o.get("goc")]      # tiếng gốc giữ nguyên

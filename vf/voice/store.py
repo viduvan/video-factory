@@ -14,7 +14,7 @@ from . import files as F
 PASS = 0.85
 SAFE_ID = re.compile(r"^[\w-]{1,40}$")
 EXTRA = ("id", "vai", "vai_nguon")          # phần của cau.json không suy ra được từ văn bản
-DEFAULT_CFG = {"voice": "", "roles": {}, "pron": {}}
+DEFAULT_CFG = {"voice": "", "roles": {}, "pron": {}, "toc_do": 1.0}     # toc_do: nhân thêm vào nhịp của kiểu truyện hoặc phim, áp dụng khi xuất
 
 
 class Locked(RuntimeError):
@@ -73,6 +73,11 @@ class Store:
             cur = {**DEFAULT_CFG, **F.read_json(self.root / "giong/cau_hinh.json", {})}
             F.write_json(self.root / "giong/cau_hinh.json", {**cur, **{k: v for k, v in cfg.items() if k in DEFAULT_CFG}},
                          backup_in=self.root)
+
+    def speed(self, cfg: dict | None = None) -> float:
+        """Tốc độ thật của giọng so với lúc thu. Phim tư liệu còn nhân thêm nhịp trong phim.json khi dựng."""
+        v = float((cfg or self.config())["toc_do"])
+        return round(v * self.proj.tts.narrator.speed, 4) if self.kind == "truyen" else v
 
     # ---------- câu ----------
     def lines(self) -> list[dict]:
@@ -286,7 +291,7 @@ class Store:
 
     # ---------- cho giao diện ----------
     def view(self) -> dict:
-        st, rows, cfg = self._state(), [], self.config()
+        st, rows, cfg = self._state(), [], self.config(); toc = self.speed(cfg)
         lines = self.lines()
         for x in lines:
             j, s = self.current(x["id"]), st.get(x["id"], {})
@@ -299,13 +304,13 @@ class Store:
                 r["tt"] = "cu" if j["t"] != x["t"] else "thap" if j.get("diem", 0) < PASS else "dat"
                 if r["tt"] != "cu" and self.other_voice(x, j, cfg):
                     r["tt"] = "giong"
-                r.update(diem=j.get("diem"), nghe_ra=j.get("nghe"), dai=j.get("dai"), da_nghe=bool(s.get("nghe")) and r["tt"] not in ("cu", "giong"),
+                r.update(diem=j.get("diem"), nghe_ra=j.get("nghe"), dai=j["dai"] / toc if j.get("dai") else j.get("dai"), da_nghe=bool(s.get("nghe")) and r["tt"] not in ("cu", "giong"),
                          nguoi_chon=bool(s.get("nguoi_chon")), luot=s.get("luot", ""),
                          wav=f"giong/cau/{x['id']}.wav", v=int(self._cau(x["id"], "wav").stat().st_mtime))
             rows.append(r)
         return {"slug": self.root.name, "title": self.title, "kind": self.kind, "locked": self.locked, "lines": rows,
                 "chapters": self.chapters(lines), "roles": list(dict.fromkeys(x["role"] for x in lines)) or ["narrator"],
-                "config": cfg, "etag": F.etag(self.text_path),
+                "config": cfg, "toc": toc, "etag": F.etag(self.text_path),
                 **({"text": ingest.read_text(self.text_path), "chi_doc": self.text_path.suffix.lower() == ".docx"} if self.kind == "truyen" else {})}
 
 

@@ -1,6 +1,6 @@
 // VF Studio – các trang. Dữ liệu luôn lấy từ máy chủ; trang chỉ giữ thứ đang mở và thứ đang gõ dở.
 import { pageHelp } from './help.js';
-import { $, main, S, P, KIND, PLAY, h, vn, clock, toast, api, act, dialog, audio, play, stopPlay, drawPlayer, playBtn, cur, media, frame, loadProject, keep, quiet } from './lib.js';
+import { $, main, S, P, KIND, PLAY, h, vn, clock, toast, api, act, dialog, audio, play, stopPlay, drawPlayer, playBtn, cur, media, frame, loadProject, keep, quiet, pace } from './lib.js';
 import { STORY, loadStory, presetPicker, guessRoles, quickMake, quickState } from './story.js';
 import { FILM, loadFilm } from './film.js';
 import { PANEL, loadPanel, panelRefresh } from './panel.js';
@@ -70,6 +70,7 @@ function drawVoice() {
       h('button', { 'data-k': 'chain', onclick: () => { const x = shown().find(y => y.wav); x ? (P.key === x.id && stopPlay(), playLine(x, true)) : toast('Chưa có câu nào để nghe'); } }, 'Nghe liền mạch'),
       p.locked || noVoice || !rows.some(x => x.wav) ? null : h('button', { className: 'quiet', 'data-k': 'redo', onclick: act(redoShown) }, 'Thu lại các câu đang hiện'),
       h('span', { className: 'grow' }), h('span', { className: 'mute small num' }, `${v ? 'Giọng: ' + v.name + ' · ' : ''}${clock(lines.reduce((a, x) => a + (x.dai || 0), 0))} tiếng đọc · đã nghe ${lines.filter(x => x.da_nghe).length}/${lines.length}`)),
+    p.lines.length ? speedBar() : null,
     h('div', { className: 'studio' },
       h('div', { className: 'side' }, h('div', { className: 'chs', role: 'group', 'aria-label': 'Chương' }, p.lines.length <= 300 ? chBtn(null, 'Tất cả') : null, chs.map(c => chBtn(c, p.chapters[c]))),
         canEdit() ? h('div', { className: 'sidebtn' }, S.ch == null ? null : h('button', { 'data-k': 'chedit', onclick: act(async () => { const r = await chapterDialog(S.ch); if (r != null) { S.ch = r; drawVoice(); } }) }, 'Sửa chương này'), h('button', { 'data-k': 'chadd', onclick: act(async () => { const r = await chapterDialog(); if (r != null) { S.ch = r; drawVoice(); } }) }, '+ Thêm chương')) : null),
@@ -77,6 +78,14 @@ function drawVoice() {
         h('span', { className: 'grow' }), h('span', { className: 'small mute' }, h('kbd', {}, 'Cách'), ' nghe  ', h('kbd', {}, 'J'), ' ', h('kbd', {}, 'K'), ' câu sau, trước  ', h('kbd', {}, 'H'), ' đã nghe')),
         rows.length ? h('div', { className: 'list' }, rows.map(x => lineRow(x, busy))) : h('div', { className: 'list empty' }, p.lines.length ? 'Không có câu nào trong mục này.' : h('p', {}, 'Chưa có lời đọc. Sang bước đầu để nhập.'))))));
   drawPlayer();
+}
+/** Tốc độ đọc: nghe được ngay, áp dụng khi xuất, không phải thu lại. */
+function speedBar() {
+  const p = S.p, v = p.config.toc_do, base = p.toc / v, show = x => `${vn(x, 2)}×`, out = h('output', { className: 'num' }, show(v));
+  const save = x => act(async () => { await api(cur() + '/config', { toc_do: x }, 'PUT'); await refresh(); toast(`Tốc độ đọc ${show(x)}. Bản xuất sau sẽ theo tốc độ này`); });
+  const r = h('input', { type: 'range', min: 0.7, max: 1.5, step: 0.05, value: v, disabled: p.locked, 'data-k': 'toc', 'aria-label': 'Tốc độ đọc', oninput: () => { out.textContent = show(+r.value); p.toc = base * r.value; if (audio.src) pace(audio.src); }, onchange: ev => save(+r.value)(ev) });
+  return h('div', { className: 'bar speed' }, h('b', {}, 'Tốc độ đọc'), h('span', { className: 'small mute' }, 'Chậm'), r, h('span', { className: 'small mute' }, 'Nhanh'), out, v !== 1 && !p.locked ? h('button', { className: 'quiet', 'data-k': 'toc1', onclick: ev => save(1)(ev) }, 'Về 1,00×') : null,
+    h('span', { className: 'small mute' }, 'Nghe thử được ngay, không phải thu lại. Bản đã xuất giữ nguyên, muốn đổi thì xuất lại.'));
 }
 const lackVoice = () => !S.p.config.voice || !!S.voices && !S.voices.some(x => x.ref === S.p.config.voice);      // chưa chọn, hoặc giọng đã bị xoá
 function lineRow(x, busy) {
@@ -91,7 +100,7 @@ function lineRow(x, busy) {
       x.wav && !ro && !['cu', 'giong'].includes(x.tt) ? h('button', { className: 'quiet' + (x.da_nghe ? ' on' : ''), 'data-k': 'h' + x.id, 'aria-pressed': String(!!x.da_nghe), onclick: act(() => heard(x)) }, x.da_nghe ? '✓ Đã nghe' : 'Đã nghe') : null,
       ro ? null : h('button', { 'data-k': 'r' + x.id, disabled: wait || lackVoice(), onclick: record({ ids: [x.id] }) }, x.wav ? 'Thu lại' : 'Thu')),
     S.open === x.id ? h('div', { className: 'takes' }, S.takes.map(k => h('div', { className: 'take' }, playBtn(media(k.wav, k.n), `${x.id}/${k.n}`, x.t),
-      h('div', {}, h('b', {}, k.n ? `Lượt ${+k.n}` : 'Lượt cũ'), h('span', { className: 'mute num' }, `  ${vn(k.dai)} giây · khớp ${vn(k.diem, 2)}${k.luc ? ' · ' + k.luc.slice(0, 16) : ''}${k.t !== x.t ? ' · thu theo lời cũ' : ''}`),
+      h('div', {}, h('b', {}, k.n ? `Lượt ${+k.n}` : 'Lượt cũ'), h('span', { className: 'mute num' }, `  ${vn(k.dai / S.p.toc)} giây · khớp ${vn(k.diem, 2)}${k.luc ? ' · ' + k.luc.slice(0, 16) : ''}${k.t !== x.t ? ' · thu theo lời cũ' : ''}`),
         h('div', { className: 'small mute' }, k.nghe)),
       k.chon ? h('span', { className: 'chip ok' }, 'Đang dùng') : ro ? h('span') : h('button', { onclick: act(async () => { await api(`${cur()}/takes/${x.id}/select`, { n: k.n }); S.takes = await api(`${cur()}/takes/${x.id}`); await refresh(); toast('Đã đổi lượt') }) }, 'Dùng lượt này')))) : null);
 }

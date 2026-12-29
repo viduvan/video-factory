@@ -126,3 +126,4 @@ button.danger{background:var(--rec);border-color:var(--rec);color:var(--card)}
 nav.seg{flex:none;margin-left:0}.seg a{padding:6px 12px;border:1px solid transparent;border-radius:7px;color:var(--mute);text-decoration:none;font-size:15px}.seg a.on{background:var(--card);color:var(--ink);font-weight:600;border-color:var(--line)}
 .guide{margin:0;padding:0 0 0 24px}div.guide{padding:0}.guide>*{margin-bottom:20px}.guide li::marker{font-weight:650}.guide h2{margin-bottom:4px}
 .range{display:grid;grid-template-columns:auto minmax(0,1fr) auto minmax(0,1fr);gap:8px;align-items:center;margin-top:14px}
+.speed{margin-bottom:16px}.speed input{width:200px}.speed output{min-width:3.4em;font-weight:600}

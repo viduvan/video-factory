@@ -8,6 +8,7 @@ const P = {
     ['Thu và nghe', 'Bấm nút thu các câu còn thiếu. Xong thì bấm “Nghe liền mạch”. Câu nào đọc sai, bấm “Thu lại”, hoặc mở “Các lượt” để chọn lượt khác. Từ hay đọc sai thì ghi cách đọc trong “Giọng & cách đọc”.'],
     ['Nhiều chương', 'Ở bước Truyện, bấm “+ Thêm chương” để thêm dần, hoặc “Sửa”, “Xoá”, mũi tên để chỉnh từng chương. Truyện dán vào chưa chia chương thì đặt con trỏ vào đoạn mở chương rồi bấm “Tách chương tại con trỏ”. Xoá chương thì giọng đã thu của chương đó cũng mất.'],
     ['Làm nhanh', 'Chỉ cần tiếng thì sau khi chọn giọng bấm “Làm nhanh”, chọn chương cho video: máy thu, nghe kiểm rồi xuất MP4 hoặc M4A luôn, dùng một ảnh nền hoặc một màu, không vẽ ảnh AI. Còn câu khớp thấp thì máy dừng; nghe câu đó, bấm “Đã nghe” hoặc “Thu lại”, rồi bấm “Làm nhanh” lần nữa.'],
+    ['Tốc độ đọc', 'Ở bước Giọng, kéo thanh “Tốc độ đọc” rồi bấm nghe một câu để thử. Không phải thu lại; bản xuất sau sẽ theo tốc độ mới, bản cũ giữ nguyên. Phim tư liệu cũng vậy, hình và chữ tự khớp theo.'],
     ['Hình và nhạc', 'Chọn một trong bốn kiểu nền: “Một màu”, “Ảnh của bạn”, “Clip lặp”, “AI vẽ từng chương”. Thêm nhạc của bạn hoặc bấm “Tạo một bản 2 phút”.'],
     ['Xuất', 'Bấm “Dựng thử” để nghe mức nhạc và xem hình. Vừa ý thì chọn “Chọn chương” để đưa vài chương vào một video (nút “Chưa xuất” chọn giúp phần còn lại), “Chia thành tập” để xuất nhiều video một lúc, hoặc “Cả truyện”.'],
     ['Kiểm tra và đăng', 'Xem các mục đo, sửa tiêu đề và mô tả rồi chép sang YouTube. Nghe trọn video một lần, sau đó bấm “Chốt bản này”.']]],

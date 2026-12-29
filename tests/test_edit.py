@@ -132,3 +132,10 @@ def test_quick_and_export_take_only_the_chosen_chapters(web):
     v = web.get(u + "/dung").json(); assert v["versions"][0]["chuong"] == [1] and v["versions"][0]["ten"] == "A – Chương 2: Y" and list(v["todo"]) == ["0"]
     assert web.request("DELETE", u + "/ban_xuat/1").status_code == 200 and not list((web.root / s / "ban_xuat").glob("v*"))
     assert rows(web.root, "SELECT 1 FROM tu_lieu WHERE loai='phim'") == [] and web.request("DELETE", u + "/ban_xuat/1").status_code == 422
+
+
+def test_speed_by_api(web):
+    s = film(web); u = f"/api/p/{s}"
+    assert web.put(u + "/config", json={"toc_do": 1.2}).json()["toc_do"] == 1.2 and web.get(u).json()["toc"] == 1.2
+    assert web.put(u + "/config", json={"pron": {}}).json()["toc_do"] == 1.2
+    assert [web.put(u + "/config", json={"toc_do": x}).status_code for x in (0.5, 3)] == [422, 422]
