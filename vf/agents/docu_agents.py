@@ -3,8 +3,32 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from .base import Agent, register
+from ..core.llm import a_list, an_object
 from ..docu.schema import Script
 from ..docu.clips import export_prompts
+
+
+TEXT = {"type": "string"}
+FACTS = an_object({"facts": a_list(an_object({"claim": TEXT, "source": TEXT, "quote": TEXT, "uncertain": {"type": "boolean"}}), 40)})
+
+
+def script_shape(n: int) -> dict:
+    """Khuôn kịch bản: model nhỏ hay viết sai kiểu (onscreen là chuỗi trần) nên phải ép theo Script."""
+    words, named = an_object({"text": TEXT, "at": {"type": "number"}}), {"type": "object", "additionalProperties": TEXT}
+    scene = an_object({"id": TEXT, "mood": TEXT, "veo_prompt": TEXT, "bible": a_list(TEXT, 4), "narration": a_list(words, 2),
+                       "dialog": a_list(an_object({"role": TEXT, "text": TEXT, "at": {"type": "number"}}), 2), "onscreen": a_list(an_object({"text": TEXT}), 1)})
+    return an_object({"title": TEXT, "bible": an_object({"characters": named, "places": named, "style": TEXT}), "scenes": a_list(scene, n, 1)})
+
+
+def once(scenes: list) -> list:
+    """Ít dữ kiện thì model nhỏ chép lại cảnh cũ cho đủ số: chỉ giữ lần đầu của mỗi lời dẫn + thoại."""
+    seen, out = set(), []
+    for s in scenes:
+        said = " ".join(x.text for x in [*s.narration, *s.dialog]).lower().strip()
+        if not said or said not in seen:
+            out.append(s)
+        seen.add(said)
+    return out
 
 
 def _script_path(ctx) -> Path:
@@ -24,7 +48,7 @@ class ResearchAgent(Agent):
         srcs = [ctx.proj.p(s) for s in task.inputs.get("sources", [])]
         docs = "\n\n".join(f"### {p.name}\n{p.read_text(encoding='utf-8')[:6000]}" for p in srcs if p.exists())
         fb = ("\nYÊU CẦU SỬA: " + task.feedback[-1]) if task.feedback else ""
-        res = ctx.llm.chat_json(self.SYS, f"Chủ đề: {task.inputs.get('topic', ctx.proj.name)}{fb}\n\nTÀI LIỆU:\n{docs}")
+        res = ctx.llm.chat_json(self.SYS, f"Chủ đề: {task.inputs.get('topic', ctx.proj.name)}{fb}\n\nTÀI LIỆU:\n{docs}", shape=FACTS)
         facts = res.get("facts", [])
         p = ctx.save_json("factsheet.json", facts)
         ctx.state["facts"] = facts
@@ -40,6 +64,7 @@ class ScriptAgent(Agent):
     uses_llm = True
     SYS = ("Bạn là biên kịch phim tư liệu ngắn tiếng Việt cho giáo viên và học sinh. Chỉ dùng dữ kiện trong factsheet. "
            "Mỗi cảnh ~8 giây; lời dẫn ≤ 22 từ/cảnh; thoại ngắn, tự nhiên, từ ngữ miền Bắc; chữ màn hình ≤ 6 từ. "
+           "Mỗi cảnh nói một ý mới, theo mạch mở – diễn biến – kết; không lặp lại lời dẫn hay thoại của cảnh trước. Hết dữ kiện thì dừng, ít cảnh hơn mục tiêu cũng được. "
            "veo_prompt mô tả hình ảnh bằng tiếng Anh, không chứa chữ viết trong khung hình. "
            "Trả về JSON đúng schema: {\"title\":\"...\",\"bible\":{\"characters\":{},\"places\":{},\"style\":\"...\"},"
            "\"scenes\":[{\"id\":\"S01\",\"mood\":\"...\",\"veo_prompt\":\"...\",\"bible\":[],\"narration\":[{\"text\":\"...\",\"at\":0.5}],"
@@ -50,13 +75,14 @@ class ScriptAgent(Agent):
         n = task.inputs.get("scenes", 30)
         fb = ("\nYÊU CẦU SỬA: " + task.feedback[-1]) if task.feedback else ""
         res = ctx.llm.chat_json(self.SYS, f"Số cảnh mục tiêu: {n}{fb}\nFACTSHEET:\n{json.dumps(facts, ensure_ascii=False)}",
-                                temperature=0.5)
+                                temperature=0.5, shape=script_shape(n))
         script = Script.model_validate(res)            # schema violation -> exception -> rework
+        wrote, script.scenes = len(script.scenes), once(script.scenes)
         p = _script_path(ctx)
         p.write_text(script.model_dump_json(indent=2), encoding="utf-8")
         narr = sum(len(x.text.split()) for s in script.scenes for x in s.narration)
         return self.report(task, artifacts={"scenes": str(p)},
-                           metrics={"scenes": len(script.scenes), "narration_words": narr,
+                           metrics={"scenes": len(script.scenes), "repeated": wrote - len(script.scenes), "narration_words": narr,
                                     "est_seconds": len(script.scenes) * 8})
 
 
@@ -77,7 +103,8 @@ class TranslatorAgent(Agent):
                 for i, x in enumerate(getattr(s, kind)):
                     items[f"{s.id}|{kind}|{i}"] = x
         fb = ("\nYÊU CẦU SỬA: " + task.feedback[-1]) if task.feedback else ""
-        res = ctx.llm.chat_json(self.SYS, fb + "\n" + "\n".join(f"{k}: {x.text}" for k, x in items.items()))
+        res = ctx.llm.chat_json(self.SYS, fb + "\n" + "\n".join(f"{k}: {x.text}" for k, x in items.items()),
+                                shape=an_object({"items": a_list(an_object({"key": {"type": "string", "enum": list(items)}, "en": TEXT}), len(items), len(items))}))
         for it in res.get("items", []):
             if it.get("key") in items:
                 items[it["key"]].en = it.get("en")

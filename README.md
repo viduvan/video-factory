@@ -125,7 +125,7 @@ vf/
 | Loại tiêu chí | Ai chấm | Ví dụ |
 |---|---|---|
 | `auto` | code Python trên metrics | tỉ lệ câu lỗi ≤ 2%, -16 ± 1.5 LUFS, không lặng > 4 s |
-| `reviewer` | Qwen3-14B qua Ollama | "chỉ dùng dữ kiện trong factsheet", "thoại từ ngữ miền Bắc" |
+| `reviewer` | Qwen3 qua Ollama | "chỉ dùng dữ kiện trong factsheet", "thoại từ ngữ miền Bắc" |
 | `human` | bạn | duyệt factsheet, kịch bản, clip, bản cuối |
 
 - Tiêu chí có `rework="voice"` → khi `voice_qc` trượt, điều phối gửi **danh sách câu lỗi** về agent `voice` để đọc lại đúng các câu đó.
@@ -134,7 +134,7 @@ vf/
 - Sửa ngưỡng/tiêu chí tại `vf/agents/teams.py`.
 
 ```bash
-ollama pull qwen3:14b
+ollama pull qwen3:8b
 vf agents list
 vf agents run projects/truyen1/project.yaml           # dừng ở cổng duyệt → xem out/pending_approval.json
 vf agents approve projects/truyen1/project.yaml       # hoặc: vf agents reject ... --note "tiêu đề quá giật"

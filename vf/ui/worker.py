@@ -86,7 +86,7 @@ def _story(projects: Path, job: dict, step) -> dict:
         assist.draw(s, job["chs"], engine, job["redo"], step)
         return {}
     step(done=0, total=1, msg="Đang nạp Qwen3")
-    with assist.dummy_llm() if fake else assist.qwen(s.proj.llm) as llm:
+    with assist.dummy_llm() if fake else assist.qwen(s.proj.llm, keep=True) as llm:
         if kind == "vai":
             got = assist.guess_roles(s, llm, step); n = sum(r != "narrator" for r in got.values())
             return {"msg": f"{n} câu được gán cho nhân vật. Hãy xem lại vai trước khi thu"}

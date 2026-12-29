@@ -1,4 +1,4 @@
-"""Reviewer agent: judges 'reviewer' criteria with the local LLM (Qwen3-14B) against a rubric."""
+"""Reviewer agent: judges 'reviewer' criteria with the local LLM (Qwen3) against a rubric."""
 from __future__ import annotations
 import json
 from pathlib import Path

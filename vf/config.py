@@ -105,7 +105,7 @@ class DocuCfg(BaseModel):
 
 class LLMCfg(BaseModel):
     provider: Literal["ollama", "none"] = "ollama"
-    model: str = "qwen3:14b"
+    model: str = "qwen3:8b"                 # đo 29/12/2026: đoán vai đúng ngang 14B, nhanh gần gấp đôi
     host: str = "http://127.0.0.1:11434"
     num_ctx: int = 8192
 
@@ -170,6 +170,8 @@ def load(path: str | Path) -> Project:
         from .story.presets import load_preset
         preset = (data.get("story") or {}).get("preset", "doc-truyen")
         data = _deep_merge(load_preset(preset), data)
+    if data.get("type") == "docu":                       # kịch bản 30 cảnh dài hơn 8192 token
+        data["llm"] = {"num_ctx": 16384, **(data.get("llm") or {})}
     proj = Project.model_validate(data)
     proj.root = path.parent
     return proj

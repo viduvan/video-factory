@@ -141,7 +141,7 @@ def router(store: Callable[[str], Store], q, save_upload: Callable, lib) -> APIR
         if not names:
             raise ValueError("Truyện chưa có chữ nào")
         if b.kind == "vai":
-            return [q.add("vai", slug, f"{s.title}: đoán vai")]
+            return [q.add("vai", slug, f"{s.title}: đoán vai", **big(s))]
         if b.kind == "nhanh":
             if q.active(slug):
                 raise ValueError("Truyện này còn việc trong hàng đợi. Chờ xong rồi bấm lại")
@@ -154,7 +154,7 @@ def router(store: Callable[[str], Store], q, save_upload: Callable, lib) -> APIR
                 raise ValueError(f"Còn {n} câu khớp thấp. Nghe rồi đánh dấu đã nghe, hoặc thu lại")
             return [q.add("nhanh", slug, f"{s.title}: làm nhanh", ids=[x["id"] for x in rows], loai=b.loai, name=b.name.strip() or s.title)]
         if b.kind == "dang":
-            return [q.add("dang", slug, f"{s.title}: soạn tiêu đề và mô tả")]
+            return [q.add("dang", slug, f"{s.title}: soạn tiêu đề và mô tả", **big(s))]
         if b.kind == "nhac":
             if b.mood not in MOOD_PROMPTS:
                 raise ValueError("Không có không khí nhạc này")
@@ -178,6 +178,10 @@ def router(store: Callable[[str], Store], q, save_upload: Callable, lib) -> APIR
             t = f"{name} – Tập {k}" if len(groups) > 1 else name
             out.append(q.add("xuat", slug, f"Xuất {t}", chs=g, name=t, loai=b.loai))
         return out
+
+    def big(s: Store) -> dict:
+        """Dự án tự chọn model lớn trong project.yaml thì cần nhiều VRAM hơn."""
+        return {"mb": 12000} if "14b" in s.proj.llm.model else {}
 
     def ready(s: Store, chs: list[int]) -> None:
         """Báo lỗi ngay khi bấm Xuất, không đợi tới lượt trong hàng đợi."""

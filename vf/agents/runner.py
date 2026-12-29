@@ -1,10 +1,10 @@
 """Wire project + LLM + plan + file-based human approvals."""
 from __future__ import annotations
-import hashlib, json
+import atexit, hashlib, json
 from pathlib import Path
 from .. import config
 from ..core import kho
-from ..core.llm import OllamaLLM, CachedLLM
+from ..core.llm import CachedLLM, OllamaLLM, models, pick
 from .base import Context
 from .orchestrator import Orchestrator
 from .teams import story_plan, docu_plan
@@ -61,7 +61,8 @@ def build(project: Path, llm=None, auto_approve: bool = False):
     out = proj.p(proj.out_dir); out.mkdir(parents=True, exist_ok=True)
     cache = kho.of(proj.root)
     if llm is None and proj.llm.provider == "ollama":
-        llm = OllamaLLM(proj.llm.model, proj.llm.host, num_ctx=proj.llm.num_ctx)
+        llm = OllamaLLM(pick(proj.llm.model, models(proj.llm.host)), proj.llm.host, num_ctx=proj.llm.num_ctx)
+        atexit.register(llm.unload)                             # trả VRAM khi đội agent xong việc
     if llm is not None:
         llm = CachedLLM(llm, cache, proj.llm.model)
     ctx = Context(proj, out, cache, llm)
