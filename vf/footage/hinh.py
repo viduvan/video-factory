@@ -4,7 +4,8 @@ import functools, re, subprocess, threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from ..core.kho import Kho, key
-from ..core.ffmpeg import FFmpegError, duration, run
+from ..core.ffmpeg import FFmpegError, duration
+from ..core.video import enc
 from .phim import IMAGE
 
 
@@ -103,12 +104,12 @@ def render(film, S: list[dict], v, cache: Kho, say=lambda **k: None) -> list[Pat
         if s.get("khung"):                                           # lớp đồ hoạ trong suốt đặt trên phim
             ds = out.with_name(f".tam_{k}_{threading.get_ident()}.txt"); q = [f"file '{x}'\n" for x in s["khung"]]
             ds.write_text("".join(f"{x}duration {1 / v.fps:.8f}\n" for x in q) + q[-1], encoding="utf-8"); lop = ["-f", "concat", "-safe", 0, "-i", ds]
-            fc = fc[:-3] + f"[o0];[1:v]fps={v.fps},format=rgba" + (f",scale={v.width}:{v.height}" if v.width != 1920 else "") + "[l];[o0][l]overlay=0:0:format=auto,format=yuv420p[o]"
+            fc = fc[:-3] + f"[o0];[1:v]fps={v.fps}" + (f",scale={v.width}:{v.height}" if v.width != 1920 else "") + ",format=yuva420p[l];[o0][l]overlay=0:0:format=yuv420,format=yuv420p[o]"
         ten = (film.d["nguon"].get(s["nguon"]) or {}).get("ten") or s["nguon"]
         try:
             with cache.make("canh", k, "mp4", " · ".join(x for x in (ten, src.get("ghi", ""), loi.get(s["id"], "")) if x), cau=s["id"], tu_giay=round(ss, 2), tep_goc=f.name) as tmp:
-                run([*(["-threads", 2] if not img else []), *([] if img else ["-ss", ss]), "-i", f, *lop, "-filter_complex", fc, "-map", "[o]", "-an",
-                     "-frames:v", n, "-c:v", "libx264", "-crf", 17, "-preset", "fast", "-threads", 3, "-r", v.fps, "-video_track_timescale", 12288, tmp])
+                enc.run([*(["-threads", 2] if not img else []), *([] if img else ["-ss", ss]), "-i", f, *lop, "-filter_complex", fc, "-map", "[o]", "-an",
+                     "-frames:v", n, enc.H264(17, "fast", 3), "-r", v.fps, "-video_track_timescale", 12288, tmp])
                 got = _probe(tmp, "nb_read_packets")
                 if got != [str(n)]:
                     raise FFmpegError(f"Câu {s['id']}: cắt được {got} khung, cần {n}")
@@ -117,7 +118,7 @@ def render(film, S: list[dict], v, cache: Kho, say=lambda **k: None) -> list[Pat
                 ds.unlink(missing_ok=True)
         return out
     out = []
-    with ThreadPoolExecutor(5) as ex:
+    with ThreadPoolExecutor(12 if enc.gpu() else 5) as ex:
         for i, p in enumerate(ex.map(one, S)):
             out.append(p); say(done=i + 1, total=len(S), msg="Cắt cảnh")
     return out

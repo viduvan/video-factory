@@ -9,7 +9,7 @@ from ..core.tts import TTSService, Line
 from ..core import audio as A, subs as S, publish as P
 from ..core.audio import Cue
 from ..core.ffmpeg import duration, run
-from ..core.video import render as R
+from ..core.video import enc, render as R
 from ..core.video.brand import watermark_filter
 from ..core.log import get
 from .schema import Script
@@ -68,7 +68,7 @@ def run_docu(proj: Project, stages: set[str] | None = None) -> dict:
             k = kho.key("trim", n.name, sc.trim)
             if not cache.has("trim", k, "mp4"):
                 with cache.make("trim", k, "mp4", f"{sc.id} {sc.trim[0]}–{sc.trim[1]} s") as t:
-                    run(["-ss", sc.trim[0], "-to", sc.trim[1], "-i", n, "-c:v", "libx264", "-crf", v.crf, "-preset", v.preset,
+                    enc.run(["-ss", sc.trim[0], "-to", sc.trim[1], "-i", n, enc.H264(v.crf, v.preset),
                          "-c:a", "aac", t])
             n = cache.path("trim", k, "mp4")
         tr = (sc.transition or dc.default_transition) if i else "fade:0"
@@ -153,8 +153,8 @@ def run_docu(proj: Project, stages: set[str] | None = None) -> dict:
     wm = watermark_filter(proj.brand.watermark_text, proj.brand.watermark_opacity, v.height)
     results = {}
     nosub = out / f"{proj.name}_nosub.mp4"
-    run(["-i", base, "-i", mixed, "-map", "0:v", "-map", "1:a"] + (["-vf", wm] if wm else [])
-        + ["-c:v", "libx264", "-crf", v.crf, "-preset", v.preset, "-pix_fmt", "yuv420p", "-c:a", "copy", nosub])
+    enc.run(["-i", base, "-i", mixed, "-map", "0:v", "-map", "1:a"] + (["-vf", wm] if wm else [])
+        + [enc.H264(v.crf, v.preset), "-c:a", "copy", nosub])
     results["nosub"] = str(nosub)
     for lang in dc.langs:
         lc = []

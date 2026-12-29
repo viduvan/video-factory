@@ -25,7 +25,7 @@ echo "== 3. Tải model (~17 GB)"
 "$BIN/hf" download stabilityai/stable-audio-3-small-music \
   || echo "   Chưa có quyền: chấp nhận điều khoản tại https://huggingface.co/stabilityai/stable-audio-3-small-music, dùng token loại Read rồi chạy lại."
 
-echo "== 4. LLM: Qwen3 14B (cần 'ollama serve' đang chạy)"
-ollama show qwen3:14b >/dev/null 2>&1 || ollama pull qwen3:14b
+echo "== 4. LLM: Qwen3 8B (cần 'ollama serve' đang chạy)"
+ollama show qwen3:8b >/dev/null 2>&1 || ollama pull qwen3:8b
 
 echo "== Xong. conda activate $ENV && python scripts/bench.py"

@@ -41,9 +41,10 @@ vf run projects/phim1/project.yaml --only prompts   # xuất veo_prompts.txt (d�
 ```
 
 ## VF Studio làm được gì
-**Truyện audio (trọn gói):** dán chữ hoặc mở `.txt`/`.docx` → vai và giọng (Qwen3 đoán vai, bạn sửa) → thu, nghe, thu lại → hình (một màu, ảnh, clip, FLUX vẽ từng chương)
+**Truyện audio (trọn gói):** dán chữ hoặc mở `.txt`/`.docx`, thêm – sửa – xoá từng chương, chọn chương cho mỗi video → vai và giọng (Qwen3 đoán vai, bạn sửa) → thu, nghe, thu lại → hình (một màu, ảnh, clip, FLUX vẽ từng chương)
 và nhạc (file của bạn hoặc Stable Audio) → xem thử 1 phút → xuất cả truyện, vài chương, hoặc chia tập → đo chất lượng, soạn nội dung YouTube, chốt bản.
 Mỗi lần xuất là một file mới trong `projects/<truyện>/ban_xuat/`. Bản chốt khoá truyện; muốn sửa tiếp thì tạo bản sao.
+**Làm nhanh:** ở bước Giọng, một nút để thu theo lô, nghe kiểm rồi xuất luôn với một ảnh nền hoặc một màu, không vẽ ảnh AI; còn câu khớp thấp thì dừng để bạn nghe.
 
 **Phim tư liệu (trọn gói):** kịch bản và phòng thu → **Hình**: thêm phim, ảnh từ máy, tải YouTube, hoặc dùng mẫu đồ hoạ; bấm vào một từ để đổi hình đúng lúc từ đó được đọc
 → **Nhạc & chữ**: nhạc và thẻ theo chương; bấm vào một từ để hiện ngày, chữ lớn, tiếng động → **Xuất**: xem thử 540p, bản đầy đủ 1080p, cả phim hoặc vài chương → đo, bấm vào chỗ chưa đạt để xem, chốt.
@@ -124,7 +125,7 @@ vf/
 | Loại tiêu chí | Ai chấm | Ví dụ |
 |---|---|---|
 | `auto` | code Python trên metrics | tỉ lệ câu lỗi ≤ 2%, -16 ± 1.5 LUFS, không lặng > 4 s |
-| `reviewer` | Qwen3-14B qua Ollama | "chỉ dùng dữ kiện trong factsheet", "thoại từ ngữ miền Bắc" |
+| `reviewer` | Qwen3 qua Ollama | "chỉ dùng dữ kiện trong factsheet", "thoại từ ngữ miền Bắc" |
 | `human` | bạn | duyệt factsheet, kịch bản, clip, bản cuối |
 
 - Tiêu chí có `rework="voice"` → khi `voice_qc` trượt, điều phối gửi **danh sách câu lỗi** về agent `voice` để đọc lại đúng các câu đó.
@@ -133,7 +134,7 @@ vf/
 - Sửa ngưỡng/tiêu chí tại `vf/agents/teams.py`.
 
 ```bash
-ollama pull qwen3:14b
+ollama pull qwen3:8b
 vf agents list
 vf agents run projects/truyen1/project.yaml           # dừng ở cổng duyệt → xem out/pending_approval.json
 vf agents approve projects/truyen1/project.yaml       # hoặc: vf agents reject ... --note "tiêu đề quá giật"

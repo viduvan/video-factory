@@ -6,8 +6,10 @@ const P = {
     ['Tạo truyện', 'Ở trang Dự án bấm “+ Truyện audio”, đặt tên và dán truyện. Dòng như “Chương 1: Bến sông” sẽ mở chương mới. Chỉ dùng truyện bạn có quyền đăng.'],
     ['Chọn giọng', 'Sang bước Giọng, bấm “Giọng & cách đọc”, chọn giọng người dẫn. Truyện có lời thoại thì bấm “Đoán vai bằng Qwen3”, xem lại vai của từng câu rồi chọn giọng cho mỗi vai.'],
     ['Thu và nghe', 'Bấm nút thu các câu còn thiếu. Xong thì bấm “Nghe liền mạch”. Câu nào đọc sai, bấm “Thu lại”, hoặc mở “Các lượt” để chọn lượt khác. Từ hay đọc sai thì ghi cách đọc trong “Giọng & cách đọc”.'],
+    ['Nhiều chương', 'Ở bước Truyện, bấm “+ Thêm chương” để thêm dần, hoặc “Sửa”, “Xoá”, mũi tên để chỉnh từng chương. Truyện dán vào chưa chia chương thì đặt con trỏ vào đoạn mở chương rồi bấm “Tách chương tại con trỏ”. Xoá chương thì giọng đã thu của chương đó cũng mất.'],
+    ['Làm nhanh', 'Chỉ cần tiếng thì sau khi chọn giọng bấm “Làm nhanh”, chọn chương cho video: máy thu, nghe kiểm rồi xuất MP4 hoặc M4A luôn, dùng một ảnh nền hoặc một màu, không vẽ ảnh AI. Còn câu khớp thấp thì máy dừng; nghe câu đó, bấm “Đã nghe” hoặc “Thu lại”, rồi bấm “Làm nhanh” lần nữa.'],
     ['Hình và nhạc', 'Chọn một trong bốn kiểu nền: “Một màu”, “Ảnh của bạn”, “Clip lặp”, “AI vẽ từng chương”. Thêm nhạc của bạn hoặc bấm “Tạo một bản 2 phút”.'],
-    ['Xuất', 'Bấm “Dựng thử” để nghe mức nhạc và xem hình. Vừa ý thì xuất “Cả truyện”, “Chọn chương” hoặc “Chia thành tập”.'],
+    ['Xuất', 'Bấm “Dựng thử” để nghe mức nhạc và xem hình. Vừa ý thì chọn “Chọn chương” để đưa vài chương vào một video (nút “Chưa xuất” chọn giúp phần còn lại), “Chia thành tập” để xuất nhiều video một lúc, hoặc “Cả truyện”.'],
     ['Kiểm tra và đăng', 'Xem các mục đo, sửa tiêu đề và mô tả rồi chép sang YouTube. Nghe trọn video một lần, sau đó bấm “Chốt bản này”.']]],
   phim: ['Phim tư liệu', [
     ['Tạo phim', 'Ở trang Dự án bấm “+ Phim tư liệu”, đặt tên và dán lời đọc: mỗi dòng một câu, dòng trống sang chương mới. Kiểm lại ngày, tên, số liệu với nguồn trước khi thu.'],
@@ -37,7 +39,7 @@ const P = {
     ['Lỗi khác', 'Mở file projects/_studio/tien_trinh.log, chép đoạn cuối và hỏi Claude Code.']]]
 };
 const KEEP = [['Giữ cửa sổ terminal mở', 'Đóng trình duyệt thì việc vẫn chạy; đóng terminal thì việc dừng.'], ['Phim nằm ở đâu', 'Trong projects/<tên dự án>/ban_xuat/. Mỗi lần xuất là một file mới, bản cũ không bị đè.'],
-  ['Sao lưu', 'Chép cả thư mục projects sang ổ khác. Thư mục này không nằm trong git.'], ['Bản đã chốt', 'Chỉ xem được. Muốn sửa tiếp thì tạo bản sao ở bước cuối.'], ['Trước khi đăng', 'Tự nghe trọn video. Máy đo được âm lượng và lời, không đánh giá được giọng có hay, có đúng giọng Bắc hay không.']];
+  ['Sao lưu', 'Chép cả thư mục projects sang ổ khác. Thư mục này không nằm trong git.'], ['Đổi tên, xoá dự án', 'Bấm “Đổi tên” hoặc “Xoá” ở trang Dự án. Xoá là mất hẳn cả thư mục lẫn dữ liệu trong kho; tư liệu mà dự án khác cũng dùng thì còn.'], ['Bản đã chốt', 'Chỉ xem được. Muốn sửa tiếp thì tạo bản sao ở bước cuối.'], ['Trước khi đăng', 'Tự nghe trọn video. Máy đo được âm lượng và lời, không đánh giá được giọng có hay, có đúng giọng Bắc hay không.']];
 
 export function pageHelp(tab) {
   const k = P[tab] ? tab : 'truyen'; document.title = 'Hướng dẫn · VF Studio';

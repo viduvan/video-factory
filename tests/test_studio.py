@@ -47,11 +47,11 @@ def test_docx(tmp_path):
 
 def test_guess_roles_ignores_bad_answers_and_respects_user(tale):
     s = Store(tale); ids = [x["id"] for x in s.lines()]
-    llm = FakeLLM(queue=[json.dumps({"items": [{"id": ids[3], "role": "Mẹ"}, {"id": ids[2], "role": "Mẹ"}, {"id": "bịa", "role": "X"}, "rác", {"id": ids[4], "role": "Mẹ"}]})])
+    llm = FakeLLM(queue=[json.dumps({"1": "Mẹ", "2": "X", "bịa": "X", "0": ["rác"]})])
     assist.guess_roles(s, llm)
     assert [x["role"] for x in s.lines()][2:5] == ["narrator", "Mẹ", "Bố"]         # chỉ câu thoại; thẻ [Bố] thắng
     s.set_roles({ids[3]: "Bà"}, by_user=True)
-    assist.guess_roles(s, FakeLLM(queue=['{"items": null}', "[]"]))
+    assist.guess_roles(s, FakeLLM(queue=['{"1": null}', "[]"]))
     s.set_roles({ids[3]: "Mẹ"}, by_user=False)
     assert s.lines()[3]["role"] == "Bà"
     v = s.view(); s.save_text(v["text"].replace("Mở màn.", "Mở màn.\n\nThêm đoạn."), v["etag"])

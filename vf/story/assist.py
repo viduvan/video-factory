@@ -1,59 +1,69 @@
 """Việc cần Qwen3 (đoán vai, gợi ý cảnh vẽ, tiêu đề/mô tả) và máy vẽ/máy tạo nhạc cho truyện."""
 from __future__ import annotations
-import contextlib, json, os, random, re, shutil, subprocess, time, urllib.request
+import atexit, contextlib, json, os, random, re, shutil, subprocess, time
 from pathlib import Path
 from ..core import gen
 from ..core import kho
-from ..core.llm import LLM, OllamaLLM
+from ..core.llm import LLM, OllamaLLM, a_list, an_object, models, pick
 from ..voice import files as F
 from ..voice.store import Store
 from . import studio
 
+HOME_MODELS = Path.home() / ".ollama/models"
 SHARED_MODELS = Path("/usr/share/ollama/.ollama/models")
 SPEECH = re.compile(r'^\s*["“«\-–—]')
 NARRATOR = {"narrator", "người dẫn", "người dẫn chuyện", "người kể", "người kể chuyện", ""}
 
 
-def _models(host: str) -> list[str] | None:
-    try:
-        with urllib.request.urlopen(host + "/api/tags", timeout=3) as r:
-            return [m["name"] for m in json.loads(r.read())["models"]]
-    except OSError:
-        return None
+def _store(model: str) -> Path | None:
+    """Kho model của Ollama đang có model này; kho của bạn trước, kho chung sau."""
+    name, _, tag = model.partition(":")
+    return next((d for d in (HOME_MODELS, SHARED_MODELS) if (d / "manifests/registry.ollama.ai/library" / name / (tag or "latest")).exists()),
+                SHARED_MODELS if SHARED_MODELS.is_dir() else None)
+
+
+def _stop(llm: OllamaLLM | None, proc: subprocess.Popen | None) -> None:
+    if llm:
+        llm.unload()
+    if proc and proc.poll() is None:
+        proc.terminate()
+        try:
+            proc.wait(15)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+
+
+_kept: set[str] = set()              # model đã hẹn trả VRAM khi tiến trình kết thúc
 
 
 @contextlib.contextmanager
-def qwen(cfg):
-    """Dùng Ollama đang chạy; chưa chạy thì tự bật rồi tắt khi xong để trả VRAM."""
+def qwen(cfg, keep: bool = False):
+    """Dùng Ollama đang chạy; chưa chạy thì tự bật. keep: giữ model cho việc sau, tới khi tiến trình này kết thúc."""
     host, proc = cfg.host.rstrip("/"), None
-    names = _models(host)
+    names = models(host)
     if names is None:
         if not shutil.which("ollama"):
             raise RuntimeError("Máy chưa cài Ollama nên không dùng được Qwen3")
         env = {**os.environ, "OLLAMA_HOST": host.split("//")[-1], "OLLAMA_NOPRUNE": "1"}
-        if SHARED_MODELS.is_dir():
-            env.setdefault("OLLAMA_MODELS", str(SHARED_MODELS))
+        if box := _store(cfg.model):
+            env.setdefault("OLLAMA_MODELS", str(box))
         proc = subprocess.Popen(["ollama", "serve"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         for _ in range(60):
             time.sleep(0.5)
-            if (names := _models(host)) is not None:
+            if (names := models(host)) is not None:
                 break
-    llm = OllamaLLM(cfg.model, host, keep_alive="5m", num_ctx=cfg.num_ctx)
+    model = pick(cfg.model, names); llm = OllamaLLM(model, host, num_ctx=cfg.num_ctx)
     try:
         if names is None:
             raise RuntimeError("Không bật được Ollama")
-        if cfg.model not in names:
+        if model not in names:
             raise RuntimeError(f"Ollama chưa có model {cfg.model}. Chạy: ollama pull {cfg.model}")
         yield llm
     finally:
-        if names:
-            llm.unload()
-        if proc:
-            proc.terminate()
-            try:
-                proc.wait(15)
-            except subprocess.TimeoutExpired:
-                proc.kill()
+        if not (keep and names):
+            _stop(llm if names else None, proc)
+        elif proc or model not in _kept:
+            _kept.add(model); atexit.register(_stop, llm, proc)
 
 
 @contextlib.contextmanager
@@ -63,7 +73,7 @@ def dummy_llm():
 
     def reply(system, user):
         if "dấu ?" in system:
-            return json.dumps({"items": [{"id": i, "role": "Mẹ"} for i in re.findall(r"^\? (\S+):", user, re.M)]})
+            return json.dumps({n: "Mẹ" for n in re.findall(r"^\? (\d+):", user, re.M)})
         if "Chapter" in user:
             return json.dumps({"items": [{"chapter": int(c), "prompt": f"river at dusk, chapter {c}"} for c in re.findall(r"^Chapter (\d+)", user, re.M)]})
         return json.dumps({"title": "Tiêu đề thử", "description": "Mô tả thử.", "tags": ["truyện audio"], "hashtags": ["truyenaudio"]})
@@ -74,7 +84,7 @@ def dummy_llm():
 ROLE_SYS = ("Bạn là đạo diễn kịch truyền thanh. Với mỗi dòng có đánh dấu ?, xác định nhân vật nào đang nói, dựa vào các dòng xung quanh. "
             "Dùng đúng một tên ngắn cho mỗi nhân vật trong cả truyện; ưu tiên tên trong danh sách đã biết. "
             "Nếu dòng có lời kể lẫn với lời thoại, hoặc không chắc ai nói, trả về \"người dẫn\". "
-            'Chỉ trả về JSON {"items":[{"id":"...","role":"..."}]}.')
+            'Chỉ trả về JSON, mỗi số thứ tự một tên: {"1":"...","2":"..."}.')
 
 
 def guess_roles(store: Store, llm: LLM, say=lambda **k: None, batch: int = 30) -> dict[str, str]:
@@ -86,13 +96,14 @@ def guess_roles(store: Store, llm: LLM, say=lambda **k: None, batch: int = 30) -
     done: dict[str, str] = {}
     for k, g in enumerate(groups):
         say(done=k, total=len(groups), msg="Qwen3 đang đọc truyện")
-        body = "\n".join(f"{'?' if x['id'] in ask else ' '} {x['id']}: [{x['role']}] {x['t'][:400]}" for x in g)
-        res = llm.chat_json(ROLE_SYS, f"Nhân vật đã biết: {', '.join(known) or 'chưa có'}\n\n{body}")
-        items = res.get("items") if isinstance(res, dict) else None
-        for it in items if isinstance(items, list) else []:
-            if not isinstance(it, dict) or it.get("id") not in ask or not isinstance(it.get("role"), str):
+        num = {str(n): x["id"] for n, x in enumerate([x for x in g if x["id"] in ask], 1)}; of_id = {i: n for n, i in num.items()}
+        body = "\n".join(f"? {of_id[x['id']]}: {x['t'][:400]}" if x["id"] in of_id else f"  [{x['role']}] {x['t'][:400]}" for x in g)
+        res = llm.chat_json(ROLE_SYS, f"Nhân vật đã biết: {', '.join(known) or 'chưa có'}\n\n{body}", most=60 + 20 * len(num),
+                            shape=an_object({n: {"type": "string"} for n in num}))
+        for n, role in res.items() if isinstance(res, dict) else []:
+            if n not in num or not isinstance(role, str):
                 continue
-            r = re.sub(r"[\[\]\n]", "", it["role"]).strip()
+            r = re.sub(r"[\[\]\n]", "", role).strip()
             if r.lower() in NARRATOR:
                 r = "narrator"
             else:
@@ -101,7 +112,7 @@ def guess_roles(store: Store, llm: LLM, say=lambda **k: None, batch: int = 30) -
                     continue
                 if r not in known:
                     known.append(r)
-            done[it["id"]] = r
+            done[num[n]] = r
     store.set_roles(done, by_user=False)
     return done
 
@@ -123,7 +134,8 @@ def suggest_prompts(store: Store, llm: LLM, chs: list[int], say=lambda **k: None
     for i in range(0, len(chs), batch):
         g = chs[i:i + batch]
         say(done=i, total=len(chs), msg="Qwen3 đang nghĩ cảnh vẽ")
-        res = llm.chat_json(IllustratorAgent.SYS, EACH_ALONE + "\n\n".join(f"Chapter {c} – {names[c]}:\n{text[c]}" for c in g))
+        res = llm.chat_json(IllustratorAgent.SYS, EACH_ALONE + "\n\n".join(f"Chapter {c} – {names[c]}:\n{text[c]}" for c in g), most=100 + 250 * len(g),
+                            shape=an_object({"items": a_list(an_object({"chapter": {"type": "integer"}, "prompt": {"type": "string"}}), len(g), len(g))}))
         got = {}
         for it in (res.get("items") if isinstance(res, dict) else None) or []:
             with contextlib.suppress(TypeError, ValueError, KeyError):
@@ -139,8 +151,8 @@ def draw(store: Store, chs: list[int], engine: str, redo: bool, say=lambda **k: 
         d = studio.pictures(store); p = d["ch"][str(c)]
         seed = random.randrange(1, 10 ** 6) if redo else p["seed"]
         img = gen.image_cached(f"{p['prompt']}, {d['style']}", cache, engine, 1344, 768, seed=seed)
-        F.copy(img, store.root / f"hinh/ch{c:03d}_{seed}.png")
-        studio.save_picture(store, c, seed=seed, file=f"hinh/ch{c:03d}_{seed}.png")
+        rel = f"hinh/ch{c:03d}_{img.stem[:8]}.png"; F.copy(img, store.root / rel)      # tên theo nội dung: chương đổi chỗ không đè ảnh của nhau
+        studio.save_picture(store, c, seed=seed, file=rel)
 
 
 # ---------- nhạc ----------
@@ -171,7 +183,8 @@ def write_publish(store: Store, llm: LLM) -> dict:
     if len(text) > 9000:                                   # đầu, giữa, cuối: để mô tả đúng cả kết truyện
         m = len(text) // 2; text = f"{text[:4000]}\n…\n{text[m - 1000:m + 1000]}\n…\n{text[-3000:]}"
     res = llm.chat_json(PublisherAgent.SYS, f"{'Tên phim tư liệu' if phim else 'Tên truyện'}: {store.title}\nCác chương: {list(store.chapters(store.lines()).values())[:60]}\n{'Lời đọc' if phim else 'Truyện'}:\n{text}\n\n" +
-                        ("Chỉ nêu dữ kiện, tên riêng, con số có trong lời đọc. Không giật tít." if phim else "Chỉ nêu điều có trong truyện. Không gọi là chuyện có thật nếu truyện không nói vậy. Không tiết lộ kết truyện. Không ghi giọng đọc là người thật."))
+                        ("Chỉ nêu dữ kiện, tên riêng, con số có trong lời đọc. Không giật tít." if phim else "Chỉ nêu điều có trong truyện. Không gọi là chuyện có thật nếu truyện không nói vậy. Mô tả chỉ giới thiệu nhân vật và tình huống mở đầu rồi dừng ở một câu gợi tò mò; tuyệt đối không kể đoạn cuối, không nói mọi chuyện kết thúc ra sao. Không ghi giọng đọc là người thật."),
+                        most=1200, shape=an_object({"title": {"type": "string"}, "description": {"type": "string"}, "tags": a_list({"type": "string"}, 18, 8), "hashtags": a_list({"type": "string"}, 6, 3)}))
     if not isinstance(res, dict) or not isinstance(res.get("title"), str):
         raise ValueError("Qwen3 trả lời không đúng mẫu, hãy thử lại")
     strs = lambda v: [x for x in v if isinstance(x, str)] if isinstance(v, list) else []

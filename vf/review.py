@@ -8,7 +8,7 @@ from .core.ffmpeg import duration, run
 
 
 def _ebur(video: Path) -> dict:
-    p = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(video), "-af", "ebur128=peak=true", "-f", "null", "-"],
+    p = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(video), "-vn", "-af", "ebur128=peak=true", "-f", "null", "-"],
                        capture_output=True, text=True).stderr
     tail = p[p.rfind("Summary:"):]
     g = lambda rx: (lambda m: float(m[1]) if m else None)(re.search(rx, tail))
@@ -16,7 +16,7 @@ def _ebur(video: Path) -> dict:
 
 
 def _silences(video: Path, db=-45, min_d=1.5) -> list[tuple[float, float]]:
-    p = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(video), "-af", f"silencedetect=n={db}dB:d={min_d}",
+    p = subprocess.run(["ffmpeg", "-hide_banner", "-nostats", "-i", str(video), "-vn", "-af", f"silencedetect=n={db}dB:d={min_d}",
                         "-f", "null", "-"], capture_output=True, text=True).stderr
     st = [float(x) for x in re.findall(r"silence_start: ([\d.]+)", p)]
     en = [float(x) for x in re.findall(r"silence_end: ([\d.]+)", p)]

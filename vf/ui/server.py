@@ -10,11 +10,12 @@ from ..core.ffmpeg import FFmpegError, duration, has_audio
 from ..voice.files import Conflict, write_json, write_text
 from ..voice.library import Library, slugify
 from ..voice.store import Locked, Store, is_project
-from .. import scaffold
+from .. import removal, scaffold
 from ..core import kho
 from ..core.log import get
 from ..panel import KINDS, Panel, kind_of
 from .jobs import Queue, gpu
+from .edit_api import router as edit_router
 from .kho_api import router as kho_router
 from .panel_api import router as panel_router
 from .footage_api import router as footage_router
@@ -141,7 +142,7 @@ def create_app(projects: Path, port: int = 8787) -> FastAPI:
     async def life(_):
         def adopt():
             try:
-                kho.adopt_all(projects)
+                removal.sweep(projects); kho.adopt_all(projects)
             except Exception:
                 log.exception("nhận tư liệu cũ vào kho")
         threading.Thread(target=adopt, daemon=True).start()
@@ -325,7 +326,8 @@ def create_app(projects: Path, port: int = 8787) -> FastAPI:
         out = f"_giong/_thu/{uuid.uuid4().hex[:10]}.wav"
         return q.add("nghe_thu", "", "Nghe thử giọng", voice=b.voice, text=b.text, out=out)
 
-    app.include_router(story_router(store, q, save_upload))
+    app.include_router(story_router(store, q, save_upload, lib))
+    app.include_router(edit_router(projects, store, q))
     app.include_router(footage_router(projects, store, q, save_upload))
     app.include_router(panel_router(projects, q, save_upload))
     app.include_router(kho_router(projects, store))

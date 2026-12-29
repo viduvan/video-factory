@@ -130,10 +130,40 @@ class Kho:
         """Ghi vào kho một file nằm trong thư mục phim (lượt thu, bản xuất); file ở nguyên chỗ cũ."""
         file = Path(file).resolve(); self._add(loai, os.path.relpath(file, self.root.parent), "", file, None, mo_ta, tt, luc)
 
-    def forget(self, d: Path) -> None:
-        """Thôi ghi nhớ các file trong thư mục d (sắp bị ghi đè); không xoá file."""
+    def forget(self, *dirs: Path) -> None:
+        """Thôi ghi nhớ các file trong những thư mục này (sắp bị ghi đè hoặc xoá); không xoá file."""
         with self._db() as db:
-            db.execute("DELETE FROM tu_lieu WHERE khoa=tep AND substr(tep,1,?)=?", (len(r := os.path.relpath(Path(d).resolve(), self.root.parent) + "/"), r))
+            for d in dirs:
+                db.execute("DELETE FROM tu_lieu WHERE khoa=tep AND substr(tep,1,?)=?", (len(r := os.path.relpath(Path(d).resolve(), self.root.parent) + "/"), r))
+
+    def forget_file(self, f: Path) -> None:
+        with self._db() as db:
+            db.execute("DELETE FROM tu_lieu WHERE khoa=tep AND tep=?", (os.path.relpath(Path(f).resolve(), self.root.parent),))
+
+    # Tư liệu chỉ của một dự án: file nằm trong thư mục của nó, hoặc trong kho mà không dự án nào khác dùng.
+    ONLY = ("(substr(tep,1,length(:p))=:p OR (EXISTS(SELECT 1 FROM dung WHERE tl=id AND du_an=:d) AND NOT EXISTS(SELECT 1 FROM dung WHERE tl=id AND du_an<>:d)"
+            " AND (tep IS NULL OR substr(tep,1,length(:k))=:k)))")
+
+    def _only(self, d: Path) -> dict:
+        return {"d": d.name, "p": os.path.relpath(d, self.root.parent) + "/", "k": self.root.name + "/"}
+
+    def only(self, d: Path) -> tuple[int, int]:
+        """(số tư liệu, số byte trong kho) sẽ mất khi xoá dự án."""
+        a = self._only(d)
+        with self._db() as db:
+            return tuple(db.execute(f"SELECT count(*), coalesce(sum(CASE WHEN substr(tep,1,length(:k))=:k THEN byte END),0) FROM tu_lieu WHERE {self.ONLY}", a).fetchone())
+
+    def drop(self, d: Path) -> int:
+        """Xoá mọi dữ liệu của một dự án khỏi kho. Tư liệu dự án khác cũng dùng thì giữ lại."""
+        a = self._only(d)
+        with self._db() as db:
+            rows = db.execute(f"SELECT tep FROM tu_lieu WHERE {self.ONLY}", a).fetchall()
+            db.execute(f"DELETE FROM tu_lieu WHERE {self.ONLY}", a)
+            db.execute("DELETE FROM dung WHERE du_an=?", (d.name,)); db.execute("DELETE FROM nap WHERE du_an=?", (d.name,))
+        for r in rows:                                                              # dòng mất trước, file sau: dừng giữa chừng không để lại dòng trỏ vào chỗ trống
+            if r["tep"] and (f := (self.root.parent / r["tep"])).resolve().is_relative_to(self.root):
+                shutil.rmtree(f, ignore_errors=True) if f.is_dir() else f.unlink(missing_ok=True)
+        return len(rows)
 
     def _add(self, loai, k, ext, file, chu, mo_ta, tt, luc="") -> None:
         tt = dict(tt); giay = tt.pop("giay", None)

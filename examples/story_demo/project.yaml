@@ -5,7 +5,7 @@ story:
   preset: doc-truyen
   visual_mode: color          # loop | kenburns | color
   visual_pool: ["assets/broll/*.mp4"]
-llm: {provider: ollama, model: "qwen3:14b"}      # dùng cho agent casting / reviewer / publisher
+llm: {provider: ollama, model: "qwen3:8b"}      # dùng cho agent casting / reviewer / publisher
 tts:
   narrator: {provider: dummy, voice: narrator}   # máy thật: {provider: vieneu, voice: <tên giọng Bắc>}
   cast:

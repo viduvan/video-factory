@@ -4,7 +4,7 @@ Phim tư liệu đọc loi.json. Truyện đọc văn bản trong project.yaml r
 giong/cau/<id>.wav|json là lượt đang dùng (định dạng của thu_loi.py); giong/luot/<id>/<n>.* giữ mọi lượt.
 """
 from __future__ import annotations
-import difflib, re, time, uuid
+import difflib, re, shutil, time, uuid
 from pathlib import Path
 from .. import config as C
 from ..core import kho
@@ -267,6 +267,23 @@ class Store:
     def current(self, i: str) -> dict | None:
         return F.read_json(self._cau(i, "json"))
 
+    def rename(self, name: str) -> None:
+        self._writable(); self.info = {**self.info, "ten": name}
+        F.write_json(self.root / "studio.json", self.info, backup_in=self.root)
+
+    def purge(self, ids: set[str]) -> None:
+        """Bỏ hẳn các câu đã xoá: mọi lượt thu, trạng thái và dòng của chúng trong kho."""
+        self._writable()
+        if not ids:
+            return
+        with F.lock(self.root):
+            for i in ids:
+                shutil.rmtree(self._luot(i), ignore_errors=True)
+                for ext in ("wav", "json"):
+                    self._cau(i, ext).unlink(missing_ok=True)
+            F.write_json(self.root / "giong/trang_thai.json", {k: v for k, v in self._state().items() if k not in ids})
+        kho.of(self.root).forget(*(self._luot(i) for i in ids))
+
     # ---------- cho giao diện ----------
     def view(self) -> dict:
         st, rows, cfg = self._state(), [], self.config()
@@ -293,11 +310,23 @@ class Store:
 
 
 def _keep_ids(old: list[dict], new: list[dict]) -> list[dict]:
-    """Giữ mã câu khi chèn/xoá/sửa đoạn: đoạn không đổi giữ mã, đoạn sửa nhận lại mã của đoạn nó thay."""
+    """Giữ mã câu khi chèn/xoá/sửa đoạn: đoạn không đổi giữ mã, đoạn dời chỗ mang mã theo, đoạn sửa nhận lại mã của đoạn nó thay."""
     ids: list[dict | None] = [None] * len(new)
     key = lambda r: (r["role"], r["t"])
-    for op, a1, a2, b1, b2 in difflib.SequenceMatcher(None, [key(r) for r in old], [key(r) for r in new], autojunk=False).get_opcodes():
-        if op == "equal" or op == "replace":
+    ops = difflib.SequenceMatcher(None, [key(r) for r in old], [key(r) for r in new], autojunk=False).get_opcodes()
+    left = {a for op, a1, a2, _, _ in ops if op != "equal" for a in range(a1, a2)}; spot: dict[tuple, list[int]] = {}
+    take = lambda a, b: ids.__setitem__(b, {k: old[a][k] for k in EXTRA if k in old[a]})
+    for a in sorted(left):
+        spot.setdefault(key(old[a]), []).append(a)
+    for op, a1, a2, b1, b2 in ops:
+        for b in range(b1, b2):
+            if op == "equal":
+                take(a1 + b - b1, b)
+            elif L := spot.get(key(new[b])):
+                a = L.pop(0); left.discard(a); take(a, b)
+    for op, a1, a2, b1, b2 in ops:
+        if op == "replace":
             for a, b in zip(range(a1, a2), range(b1, b2)):
-                ids[b] = {k: old[a][k] for k in EXTRA if k in old[a]}
+                if ids[b] is None and a in left:
+                    take(a, b)
     return [{**(i or {"id": "c" + uuid.uuid4().hex[:8]}), **r} for i, r in zip(ids, new)]

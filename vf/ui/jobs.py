@@ -9,10 +9,10 @@ log = get("vf.ui")
 IDLE_S = 300            # giữ model 5 phút sau việc cuối
 ACTIVE = ("cho", "chay")
 # Mỗi loại việc thuộc một "làn" model. Đổi làn thì tắt tiến trình cũ để trả VRAM; làn rỗng không cần GPU.
-LANE = {"thu": "giong", "nghe_thu": "giong", "vai": "qwen", "dang": "qwen", "anh": "anh", "nhac": "nhac", "xuat": "", "xem_thu": "", "tai": "", "nhap": "", "vf": "vf"}
-# VRAM trống tối thiểu, MB (đo 28/12/2026: VieNeu + Whisper 3 GB, Qwen3-14B 11,3 GB, FLUX.2-klein 5,5 GB, Stable Audio 3,6 GB)
-NEED_MB = {"giong": 4000, "qwen": 12000, "anh": 12000, "nhac": 4500}
-KEEPS = ("giong", "anh")                                                        # làn giữ model trong tiến trình giữa hai việc
+LANE = {"thu": "giong", "nhanh": "giong", "nghe_thu": "giong", "vai": "qwen", "dang": "qwen", "anh": "anh", "nhac": "nhac", "xuat": "", "xem_thu": "", "tai": "", "nhap": "", "vf": "vf"}
+# VRAM trống tối thiểu, MB (đo 28/12/2026: VieNeu + Whisper 3 GB, Qwen3-14B 11,3 GB, Qwen3-8B 6,2 GB, FLUX.2-klein 5,5 GB, Stable Audio 3,6 GB)
+NEED_MB = {"giong": 4000, "qwen": 7500, "anh": 12000, "nhac": 4500}
+KEEPS = ("giong", "anh", "qwen")                                                     # làn giữ model trong tiến trình giữa hai việc
 RUNTIME = ("title", "status", "done", "total", "errors", "msg", "created", "res")
 CUT = "Bị ngắt khi VF Studio tắt. Làm lại sẽ bỏ qua phần đã xong"
 
@@ -66,7 +66,7 @@ class Queue:
             if j["status"] == "cho":
                 j.update(status="dung", msg="Đã bỏ khỏi hàng đợi")
             elif j["status"] == "chay":
-                j.update(status="dung", msg=f"Đã dừng, giữ {j['done']} câu đã xong" if j["kind"] == "thu" else "Đã dừng")
+                j.update(status="dung", msg=f"Đã dừng, giữ {j['done']} câu đã xong" if j["kind"] == "thu" else "Đã dừng, giữ các câu đã thu" if j["kind"] == "nhanh" else "Đã dừng")
                 self._kill()
             self._save(); self.cv.notify_all()
 
@@ -87,6 +87,11 @@ class Queue:
     def active(self, project: str) -> bool:
         with self.cv:
             return any(j["project"] == project and j["status"] in ACTIVE for j in self.jobs)
+
+    def drop(self, project: str) -> None:
+        """Bỏ các việc đã qua của một dự án vừa xoá."""
+        with self.cv:
+            self.jobs = [j for j in self.jobs if j["project"] != project or j["status"] in ACTIVE]; self._save()
 
     def close(self) -> None:
         with self.cv:

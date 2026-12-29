@@ -1,6 +1,6 @@
 # Video Factory – hướng dẫn cho Claude Code
 
-Bạn là **tổng đạo diễn / tổng biên tập** của kênh. Dây chuyền local (VieNeu-TTS, Qwen3-14B qua Ollama, ACE-Step, FLUX, FFmpeg)
+Bạn là **tổng đạo diễn / tổng biên tập** của kênh. Dây chuyền local (VieNeu-TTS, Qwen3 qua Ollama (8B), ACE-Step, FLUX, FFmpeg)
 làm phần việc nặng; bạn điều phối, chấm bản cuối và ra lệnh làm lại. Trả lời người dùng bằng **tiếng Việt**.
 
 ## Lệnh

@@ -1,10 +1,10 @@
 """Streaming audio assembly (works for 5h+ without loading everything in RAM)."""
 from __future__ import annotations
-import random, wave
+import random, re, subprocess, wave
 from dataclasses import dataclass
 from pathlib import Path
 from glob import glob
-from .ffmpeg import run, duration
+from .ffmpeg import FFmpegError, run, duration
 from .log import get
 
 log = get("vf.audio")
@@ -83,9 +83,34 @@ def build_music_bed(patterns: list[str], total: float, out: Path, seed: int = 0,
 def mix(voice_wav: Path, out: Path, music_wav: Path | None = None, music_gain_db: float = -14,
         duck_db: float = -10, lufs: float = -16, extra_beds: list[Path] | None = None) -> Path:
     """voice + (music ducked by voice via sidechain) [+ other beds] -> loudnorm -> out (wav/m4a)."""
+    inputs, fc = _bus(voice_wav, music_wav, music_gain_db, duck_db, extra_beds)
+    codec = ["-c:a", "aac", "-b:a", "192k"] if out.suffix in (".m4a", ".aac") else ["-c:a", "pcm_s16le"]
+    run(inputs + ["-filter_complex", f"{fc}loudnorm=I={lufs}:TP=-1.5:LRA=11[o]", "-map", "[o]", "-ar", SR] + codec + [out])
+    return out
+
+
+def mix_long(voice_wav: Path, out: Path, music_wav: Path | None = None, music_gain_db: float = -14, duck_db: float = -10, lufs: float = -16) -> Path:
+    """Như mix() cho bản nhiều giờ mà giọng đã đều: đo độ to cả bản rồi nâng một lần và chặn đỉnh, nhanh hơn loudnorm khoảng 5 lần."""
+    inputs, fc = _bus(voice_wav, music_wav, music_gain_db, duck_db)
+    bus = out.with_name(f"{out.stem}_goc.flac")                       # FLAC: không vướng trần 4 GB của WAV; -6 dB để tổng không vỡ tiếng
+    p = subprocess.run([str(a) for a in ["ffmpeg", "-y", "-nostdin", "-hide_banner", "-nostats", *inputs, "-filter_complex",
+                        f"{fc}volume=-6dB,aformat=channel_layouts=stereo,ebur128=framelog=verbose,aresample={SR}[o]", "-map", "[o]",
+                        "-c:a", "flac", "-compression_level", 0, "-sample_fmt", "s32", bus]], capture_output=True, text=True)
+    if p.returncode:
+        raise FFmpegError(p.stderr[-2000:])
+    now = re.findall(r"I:\s+(-?[\d.]+) LUFS", p.stderr)
+    gain = max(-30.0, min(30.0, lufs - float(now[-1]))) if now and float(now[-1]) > -69 else 0.0
+    codec = ["-c:a", "aac", "-b:a", "192k"] if out.suffix in (".m4a", ".aac") else ["-c:a", "pcm_s16le"]
+    run(["-i", bus, "-af", f"volume={gain:.2f}dB,alimiter=limit=0.8:level=false", "-ar", SR] + codec + [out])
+    bus.unlink()
+    return out
+
+
+def _bus(voice_wav: Path, music_wav: Path | None, music_gain_db: float, duck_db: float, extra_beds: list[Path] | None = None) -> tuple[list, str]:
+    """Đầu vào và đoạn đầu của filtergraph: giọng + nhạc được hạ dưới giọng; người gọi nối tiếp khâu chỉnh độ to."""
     inputs = ["-i", voice_wav]
     if music_wav is None and not extra_beds:
-        fc = f"[0:a]loudnorm=I={lufs}:TP=-1.5:LRA=11[o]"
+        fc = "[0:a]"
     else:
         parts, mixes = [], ["[v1]"]
         st = "aformat=channel_layouts=stereo"   # FFmpeg 4.4: sidechaincompress fails if the layout is left open
@@ -104,9 +129,6 @@ def mix(voice_wav: Path, out: Path, music_wav: Path | None = None, music_gain_db
             inputs += ["-i", b]
             mixes.append(f"[{idx}:a]")
             idx += 1
-        parts.append(f"{''.join(mixes)}amix=inputs={len(mixes)}:normalize=0:duration=first,"
-                     f"loudnorm=I={lufs}:TP=-1.5:LRA=11[o]")
+        parts.append(f"{''.join(mixes)}amix=inputs={len(mixes)}:normalize=0:duration=first,")
         fc = ";".join(parts)
-    codec = ["-c:a", "aac", "-b:a", "192k"] if out.suffix in (".m4a", ".aac") else ["-c:a", "pcm_s16le"]
-    run(inputs + ["-filter_complex", fc, "-map", "[o]", "-ar", SR] + codec + [out])
-    return out
+    return inputs, fc
