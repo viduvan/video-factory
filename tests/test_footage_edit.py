@@ -93,3 +93,18 @@ def test_lock_only_whole_film_and_copy(film):
     t = studio.publish_text(s, b["n"])["description"]; assert "NGUỒN HÌNH" in t and "Nguồn red.mp4" in t
     d = film.parent / studio.duplicate(s); c = Store(d); assert c.kind == "tulieu" and not c.locked and not (d / "ban_xuat").exists()
     assert (d / "hinh/red.mp4").stat().st_ino == (film / "hinh/red.mp4").stat().st_ino and (d / "phim.json").stat().st_ino != (film / "phim.json").stat().st_ino
+
+
+def test_replace_a_source_file(film):
+    from fastapi.testclient import TestClient
+    from vf.ui.server import create_app
+    read = lambda: json.loads((film / "phim.json").read_text()); d = read(); d["nguon"]["xanh"].update(diem_cat=[0, 5], yt={"kenh": "A"}); (film / "phim.json").write_text(json.dumps(d))
+    old = (film / "hinh/green.mp4"); data = old.read_bytes(); old.unlink(); assert sua.view(Store(film), film.parent)["nguon"]["xanh"]["loai"] == "thieu"
+    with TestClient(create_app(film.parent, 8787), base_url="http://127.0.0.1:8787", headers={"X-VF": "1"}) as c:
+        up = lambda k, name, b: c.post(f"/api/p/{film.name}/phim/nguon/{k}/file", files={"file": (name, b)})
+        r = up("xanh", "green.mp4", data); n = read()["nguon"]["xanh"]
+        assert r.status_code == 201 and not r.json()["bo_cat"] and n["cat"] == "160:180:0:0" and n["diem_cat"] and n["yt"] and n["ghi"] == "Nguồn green.mp4"      # đúng file cũ: giữ mọi thứ
+        assert read()["canh"] == d["canh"] and not dung.plan(Store(film))[2]
+        ff("-f", "lavfi", "-i", "color=white:s=128x72:r=25:d=20", film / "nho.mp4"); r = up("xanh", "khac.mp4", (film / "nho.mp4").read_bytes()); n = read()["nguon"]["xanh"]
+        assert r.json()["bo_cat"] and "cat" not in n and "diem_cat" not in n and "yt" not in n
+        k = len(list((film / "nguon").iterdir())); assert up("khong", "a.mp4", data).status_code == 422 and up("xanh", "a.mp4", b"x").status_code == 422 and len(list((film / "nguon").iterdir())) == k

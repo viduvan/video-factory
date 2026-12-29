@@ -37,13 +37,20 @@ def nhap(src: Path, dst: Path) -> list[str]:
     d: dict = {"nhip": {"dan": .15, "nghi_mo_dau": 0, "cuoi_phim": 1.6, "hoi_trong_ngoac": False} if hai else {"dan": .12, "nhanh": 1.1, "cuoi_phim": 2}, "nguon": {}, "canh": {}, "goc": {}, "ket": 13}
     if not hai:
         cat = _const(src / "cong_cu/doan.py")["cat"]
+    lost: list[str] = []
     for key, (f, crop, ghi) in k["N"].items():
         p = src / (f if hai else f"youtube/{f}.mp4")
+        if not p.exists():                                           # file đã được chuyển vào trong thư mục phim
+            same = [x for x in src.rglob(p.name) if x.is_file() and not x.is_relative_to(src / "tam")]
+            if len(same) == 1:
+                p = same[0]; note.append(f"Nguồn {key} lấy từ {p.relative_to(src)} (cùng tên với file cũ), hãy xem có đúng không")
         d["nguon"][key] = {"file": rel(p), "cat": crop or "", "ghi": ghi, **({} if hai else {"diem_cat": cat(key)})}
         if not p.exists():
-            note.append(f"Thiếu file nguồn {key}: {p.name}")
+            lost.append(f"{key} ({p.name})")
         if key in k.get("NE_LOGO", {}):
             d["nguon"][key]["y_moc"] = k["NE_LOGO"][key]
+    if lost:
+        note.append(f"{len(lost)} file phim nguồn không còn ở chỗ cũ: {', '.join(lost)}. Cảnh nào có clip đã cắt sẵn vẫn xuất được; muốn đổi cảnh thì bấm vào nguồn đó và chọn lại file")
     def ready(i, n, ss, scene):
         s = old.get((i, n, ss)); c = src / "tam/canh" / f"{s['a']:06d}_{n}.mp4" if s else None
         if c and c.exists():

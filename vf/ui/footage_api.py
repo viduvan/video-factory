@@ -82,6 +82,16 @@ def router(projects: Path, store: Callable[[str], Store], q, save_upload: Callab
         except Exception:
             p.unlink(missing_ok=True); raise
 
+    @r.post("/nguon/{k}/file", status_code=201)
+    def replace(slug: str, k: str, file: UploadFile = File(...)):
+        s = film(slug, True); p = save_upload(file, s.root / "nguon", sua.VIDEO | sua.IMAGE)
+        try:
+            if not has_video(p):
+                raise ValueError("File này không có hình")
+            return {"bo_cat": sua.replace_source(s, k, f"nguon/{p.name}", Path(file.filename).name)}
+        except Exception:
+            p.unlink(missing_ok=True); raise
+
     @r.post("/viec", status_code=202)
     def job(slug: str, b: Job):
         if b.kind == "nhap":                                              # chỉ đọc phim cũ, kể cả phim đã chốt

@@ -32,7 +32,7 @@ const chBar = draw => { const n = Object.keys(B.chapters).length; if (n < 2) ret
 const shown = () => S.p.lines.filter(x => UI.ch == null || x.ch === UI.ch);
 function goto(id, draw) { const x = S.p.lines.find(y => y.id === id); if (!x) return; if (UI.ch != null && x.ch !== UI.ch) UI.ch = x.ch; draw(); const e = document.getElementById('c' + id); e?.scrollIntoView({ block: 'center' }); }
 const problems = draw => { const L = B.bad; if (!L.length) return null; const hard = L.filter(x => !x.nhe).length; return h('details', { className: 'note', open: hard > 0 && hard < 6 }, h('summary', {}, hard ? `${hard} chỗ cần sửa${L.length > hard ? `, ${L.length - hard} chỗ nên xem` : ''}` : `${L.length} chỗ nên xem`),
-  h('ul', { className: 'bads' }, L.map(x => h('li', {}, x.id && x.id !== 'KET' ? h('button', { className: 'quiet', onclick: () => goto(x.id, draw) }, `Câu ${x.id}`) : null, ' ', x.msg)))); };
+  h('ul', { className: 'bads' }, L.map(x => h('li', {}, x.id && x.id !== 'KET' ? h('button', { className: 'quiet', onclick: () => goto(x.id, draw) }, `Câu ${x.id}`) : null, ' ', x.msg.replace(`Câu ${x.id}: `, ''))))); };
 const span = id => B.moc?.O[id] ? h('span', { className: 'num' }, clock(B.moc.O[id][0])) : null;
 
 // ---------- Hình ----------
@@ -97,10 +97,14 @@ async function sourceDialog(k) {
   if (wrap && !ro) wrap.onpointerdown = ev => { const r = wrap.getBoundingClientRect(), X = v => Math.round(Math.max(0, Math.min(1, (v - r.left) / r.width)) * n.w), Y = v => Math.round(Math.max(0, Math.min(1, (v - r.top) / r.height)) * n.h), a = [X(ev.clientX), Y(ev.clientY)]; wrap.setPointerCapture(ev.pointerId);
     wrap.onpointermove = e => { const w = Math.floor(Math.abs(X(e.clientX) - a[0]) / 2) * 2, hh = Math.min(n.h, Math.floor(w * 9 / 32) * 2); if (w < 64) return; const x = X(e.clientX) < a[0] ? a[0] - w : a[0], y = Y(e.clientY) < a[1] ? Math.max(0, a[1] - hh) : Math.min(a[1], n.h - hh); cat = [w, hh, x, y]; show(); }; wrap.onpointerup = () => { wrap.onpointermove = null; }; };
   if (img) show();
-  const yt = n.yt, ok = await dialog(srcName(k), h('div', {}, wrap, n.loai === 'phim' ? at : null, img ? h('div', { className: 'bar', style: 'margin:6px 0 14px' }, info, ro ? null : h('button', { className: 'quiet', onclick: () => { cat = null; show(); } }, 'Lấy cả khung')) : h('div', { className: 'note' }, `Không tìm thấy file ${n.file}. Hãy đưa file về chỗ cũ.`),
+  let done = false; const pickNew = h('input', { type: 'file', accept: 'video/*,image/*', hidden: true, onchange: act(async () => {
+    const x = pickNew.files[0]; if (!x) return; toast(`Đang chép ${x.name}…`); const d = new FormData(); d.append('file', x); const r = await api(`${cur()}/phim/nguon/${encodeURIComponent(k)}/file`, d);
+    done = true; pickNew.closest('dialog').close(); await reload(drawHinh)(); toast(r.bo_cat ? 'Đã đổi file. Hình mới có cỡ khác nên khung cắt cũ đã bỏ, hãy cắt lại' : 'Đã đổi file. Hãy xem lại các cảnh dùng nguồn này');
+  }) }), change = ro ? null : [pickNew, h('button', { 'data-k': 'thay', onclick: () => pickNew.click() }, n.loai === 'thieu' ? 'Chọn lại file' : 'Đổi file khác')];
+  const yt = n.yt, ok = await dialog(srcName(k), h('div', {}, wrap, n.loai === 'phim' ? at : null, img ? h('div', { className: 'bar', style: 'margin:6px 0 14px' }, info, ro ? null : h('button', { className: 'quiet', onclick: () => { cat = null; show(); } }, 'Lấy cả khung')) : h('div', { className: 'note' }, `Không tìm thấy file ${n.file}. Đưa file về chỗ cũ, hoặc chọn lại file ở đây.`), change ? h('div', { className: 'bar', style: 'margin:0 0 14px' }, change, h('span', { className: 'small mute' }, 'Các cảnh đã gắn được giữ nguyên.')) : null,
     f('Tên gọi', ten), f('Dòng nguồn hiện góc trái dưới', ghi), ck('Không ghi trên hình (hình của tôi hoặc không cần ghi)', no), yt ? h('p', { className: 'small mute' }, `Kênh ${yt.kenh}${yt.ngay_dang ? `, đăng ${yt.ngay_dang}` : ''}, tải ${yt.ngay_tai}. `, h('a', { href: yt.link, target: '_blank', rel: 'noreferrer' }, 'Mở trên YouTube')) : null),
     ro ? [['Đóng', null]] : [['Bỏ qua', null], ['Lưu', async () => { if (!ghi.value.trim() && !no.checked) throw Error('Hãy nhập dòng nguồn, hoặc chọn “Không ghi trên hình”'); return { ten: ten.value, ghi: ghi.value, khong_ghi: no.checked, ...(img ? { cat: cat ? cat.join(':') : '' } : {}) }; }, 'go']]);
-  if (ok) { await patch({ nguon: { [k]: ok } }, drawHinh); toast('Đã lưu nguồn'); }
+  if (ok && !done) { await patch({ nguon: { [k]: ok } }, drawHinh); toast('Đã lưu nguồn'); }
 }
 
 // Mỗi mẫu: tên, các ô chữ, danh sách [khoá, nhãn, cột]

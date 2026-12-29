@@ -55,7 +55,7 @@ def _story(projects: Path, job: dict, step) -> dict:
     if job["kind"] == "nhap":
         from ..footage.nhap import nhap
         dst = projects / Path(job["dich"]).name; step(done=0, total=1, msg="Đang chép giọng, nhạc và cảnh"); note = nhap(projects / job["project"], dst)
-        return {"msg": f"Đã tạo {dst.name}" + (f". {len(note)} điều cần biết: " + "; ".join(note[:6]) if note else ""), "res": {"slug": dst.name}}
+        return {"msg": f"Đã tạo {dst.name}" + (f". {len(note)} điều cần biết: " + "; ".join(note) if note else ""), "res": {"slug": dst.name}}
     if job["kind"] == "vf":
         return _vf(projects / job["project"], job["viec"], step)
     s, fake, kind = Store(projects / job["project"]), os.environ.get("VF_VOICE_ENGINE") == "dummy", job["kind"]

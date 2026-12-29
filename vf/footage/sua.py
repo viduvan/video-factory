@@ -224,6 +224,26 @@ def add_source(store: Store, name: str, **info) -> str:
     return k
 
 
+def replace_source(store: Store, k: str, rel: str, name: str) -> bool:
+    """Đổi file của một nguồn, giữ nguyên các cảnh đã gắn. Trả về đúng nếu phải bỏ khung cắt vì hình mới có cỡ khác."""
+    store._writable()
+    with F.lock(store.root):
+        raw = _raw(store); n = raw["nguon"].get(k)
+        if not n or "canh" in n:
+            raise ValueError("Không có nguồn phim, ảnh này")
+        same = Path(n.get("file") or "").name == name; n["file"] = rel
+        if not same:                                                 # file khác: chỗ chuyển cảnh và kênh YouTube ghi cho file cũ không còn đúng
+            n.pop("diem_cat", None); n.pop("yt", None)
+        W, H, _ = hinh.info(store.root / rel); lost = False
+        for x in [n, *(c for C in raw["canh"].values() for c in C if c["nguon"] == k)]:
+            if x.get("cat"):
+                w, h, a, b = (int(v) for v in x["cat"].split(":"))
+                if a + w > W or b + h > H:
+                    x.pop("cat"); lost = True
+        F.write_json(store.root / "phim.json", raw, backup_in=store.root)
+    return lost
+
+
 # ---------- xem ----------
 def _source_view(film: Film, k: str, n: dict, projects: Path) -> dict:
     out = {x: n[x] for x in ("ten", "ghi", "khong_ghi", "cat", "canh", "kieu", "y_moc", "yt") if x in n}
