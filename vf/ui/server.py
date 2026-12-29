@@ -325,7 +325,7 @@ def create_app(projects: Path, port: int = 8787) -> FastAPI:
         out = f"_giong/_thu/{uuid.uuid4().hex[:10]}.wav"
         return q.add("nghe_thu", "", "Nghe thử giọng", voice=b.voice, text=b.text, out=out)
 
-    app.include_router(story_router(store, q, save_upload))
+    app.include_router(story_router(store, q, save_upload, lib))
     app.include_router(footage_router(projects, store, q, save_upload))
     app.include_router(panel_router(projects, q, save_upload))
     app.include_router(kho_router(projects, store))

@@ -44,6 +44,7 @@ vf run projects/phim1/project.yaml --only prompts   # xuất veo_prompts.txt (d�
 **Truyện audio (trọn gói):** dán chữ hoặc mở `.txt`/`.docx` → vai và giọng (Qwen3 đoán vai, bạn sửa) → thu, nghe, thu lại → hình (một màu, ảnh, clip, FLUX vẽ từng chương)
 và nhạc (file của bạn hoặc Stable Audio) → xem thử 1 phút → xuất cả truyện, vài chương, hoặc chia tập → đo chất lượng, soạn nội dung YouTube, chốt bản.
 Mỗi lần xuất là một file mới trong `projects/<truyện>/ban_xuat/`. Bản chốt khoá truyện; muốn sửa tiếp thì tạo bản sao.
+**Làm nhanh:** ở bước Giọng, một nút để thu theo lô, nghe kiểm rồi xuất luôn với một ảnh nền hoặc một màu, không vẽ ảnh AI; còn câu khớp thấp thì dừng để bạn nghe.
 
 **Phim tư liệu (trọn gói):** kịch bản và phòng thu → **Hình**: thêm phim, ảnh từ máy, tải YouTube, hoặc dùng mẫu đồ hoạ; bấm vào một từ để đổi hình đúng lúc từ đó được đọc
 → **Nhạc & chữ**: nhạc và thẻ theo chương; bấm vào một từ để hiện ngày, chữ lớn, tiếng động → **Xuất**: xem thử 540p, bản đầy đủ 1080p, cả phim hoặc vài chương → đo, bấm vào chỗ chưa đạt để xem, chốt.

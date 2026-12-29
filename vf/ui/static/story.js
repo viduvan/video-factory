@@ -21,6 +21,25 @@ export async function guessRoles() {
   if (await dialog('Đoán vai bằng Qwen3?', h('p', {}, 'Qwen3 đọc truyện và gán nhân vật cho các câu thoại mở đầu bằng dấu ngoặc kép hoặc gạch ngang. Vai bạn đã tự chọn và thẻ [Vai] trong văn bản được giữ nguyên. Hãy xem lại kết quả trước khi thu.'), [['Bỏ qua', null], ['Đoán vai', true, 'go']])) await send({ kind: 'vai' });
 }
 
+/** Làm nhanh: hỏi vài điều rồi thu, kiểm và xuất trong một việc. */
+export async function quickMake() {
+  if (S.dirty) throw Error('Hãy lưu phần đang sửa trước');
+  await loadStory(); const { nen, nhac } = B.settings, use = nen.files.filter(f => isVid(f) === (nen.kieu === 'clip')), now = ['anh', 'clip'].includes(nen.kieu) && use.length ? `${use.length} ${nen.kieu === 'clip' ? 'clip' : 'ảnh'} đang chọn` : 'một màu, có logo kênh';
+  let loai = 'video'; const pic = h('input', { type: 'file', accept: 'image/*' }), seg = h('div', {}), draw = () => seg.replaceChildren(radio('nhanh', [['video', 'Video MP4'], ['am_thanh', 'Chỉ âm thanh M4A']], loai, v => { loai = v; draw(); })); draw();
+  const go = async () => {
+    if (pic.files[0] && loai === 'video') { toast('Đang chép ảnh…'); const d = new FormData(); d.append('file', pic.files[0]); const { file } = await api(`${cur()}/file/nen`, d); await api(cur() + '/dung', { nen: { kieu: 'anh', files: [file] } }, 'PUT'); }
+    return true;
+  };
+  if (await dialog('Làm nhanh cả truyện?', h('div', {}, h('p', {}, 'Máy thu các câu còn thiếu, nghe kiểm từng câu rồi xuất luôn. Nếu còn câu khớp thấp, máy dừng lại để bạn nghe.'), seg,
+    h('label', { className: 'f', style: 'margin-top:14px' }, h('span', {}, 'Ảnh nền (không bắt buộc)'), pic, h('span', { className: 'small mute', style: 'font-weight:400' }, `Bỏ trống thì dùng ${now}. Không vẽ ảnh AI.`)),
+    h('p', { className: 'small mute' }, nhac.bat && nhac.files.length ? `Nhạc nền: ${nhac.files.length} bản đang chọn.` : 'Không có nhạc nền. Muốn có, thêm ở bước Hình & nhạc trước.')), [['Bỏ qua', null], ['Bắt đầu', go, 'go']])) await send({ kind: 'nhanh', loai });
+}
+/** Tiến độ và kết quả của “Làm nhanh” trên bước Giọng. */
+export function quickState() {
+  const last = S.jobs.filter(j => j.project === S.p.slug).at(-1);
+  return last?.kind === 'nhanh' && last.status === 'xong' ? h('div', { className: 'note' }, last.msg + '. ', h('a', { href: `#/p/${encodeURIComponent(S.p.slug)}/dang` }, 'Nghe và kiểm tra')) : last?.kind === 'nhanh' || jobs('nhanh').length ? progress('nhanh') : null;
+}
+
 // ---------- Hình & nhạc ----------
 const KIEU = [['mau', 'Một màu'], ['anh', 'Ảnh của bạn'], ['clip', 'Clip lặp'], ['ve', 'AI vẽ từng chương']];
 const isVid = f => /\.(mp4|mov|mkv|webm)$/i.test(f);

@@ -32,13 +32,15 @@ def main(projects: Path) -> None:
         job = jobs.get()
         try:
             res = None
-            if job["kind"] in ("thu", "nghe_thu"):
-                if engine is None:
+            if job["kind"] in ("thu", "nghe_thu", "nhanh"):
+                if job["kind"] == "nhanh":
+                    say(ev="step", done=0, total=len(job["ids"]) + 5, msg="")
+                if engine is None and (job["kind"] != "nhanh" or job["ids"]):
                     say(ev="msg", msg="Đang nạp model giọng…")
                     from ..voice import engine as E
                     engine = E.load()
                 say(ev="ready")
-                (_record(projects, job, engine, say) if job["kind"] == "thu" else _sample(projects, job, engine))
+                res = {"thu": _record, "nhanh": _quick, "nghe_thu": _sample}[job["kind"]](projects, job, engine, say)
             else:
                 res = _story(projects, job, lambda **k: say(ev="step", **k))
             say(ev="end", ok=True, **(res or {}))
@@ -153,26 +155,57 @@ def _command(root: Path, viec: str, step) -> dict:
 
 
 def _record(projects: Path, job: dict, engine, say) -> None:
+    from ..voice.engine import BATCH
     from ..voice.library import Library
-    from ..voice.record import record_line, voice_ref
+    from ..voice.record import record_batch, record_line, voice_ref
     from ..voice.store import Locked, Store
     store, lib = Store(projects / job["project"]), Library(projects)
-    for i in job["ids"]:
-        line = next((x for x in store.lines() if x["id"] == i), None)    # đọc lại mỗi câu: lời có thể vừa được sửa
-        if line is None or line.get("goc"):
-            say(ev="line", id=i, skip=True); continue
+    todo, size = list(job["ids"]), BATCH if store.kind == "truyen" else 1     # phim tư liệu: ít câu, chọn kỹ từng câu
+    while todo:
+        now = {x["id"]: x for x in store.lines()}                        # đọc lại mỗi lô: lời có thể vừa được sửa
+        for i in [i for i in todo[:size] if i not in now or now[i].get("goc")]:
+            say(ev="line", id=i, skip=True); todo.remove(i)
+        if not todo or todo[0] not in now:
+            continue
+        ref = store.voice_for(now[todo[0]]["role"])                      # mỗi lô một giọng, lấy theo thứ tự truyện
+        lot = [now[i] for i in todo if i in now and not now[i].get("goc") and store.voice_for(now[i]["role"]) == ref][:size]
+        left = {x["id"] for x in lot}; todo = [i for i in todo if i not in left]
         try:
-            ref = voice_ref(store, line)
-            r = record_line(store, line, engine, lib.resolve(ref), ref=ref)
-            say(ev="line", **r)
+            if size > 1:
+                voice_ref(store, lot[0])
+                for r in record_batch(store, lot, engine, lib.resolve(ref), ref=ref):
+                    left.discard(r["id"]); say(ev="line", **r)
         except Locked:
             raise
-        except Exception as e:                                           # một câu lỗi không làm dừng cả truyện
+        except Exception:                                                # cả lô hỏng (hết VRAM…): làm lại từng câu
             traceback.print_exc()
-            say(ev="line", id=i, error=str(e)[:200])
+        for x in [x for x in lot if x["id"] in left]:
+            try:
+                say(ev="line", **record_line(store, x, engine, lib.resolve(voice_ref(store, x)), ref=ref))
+            except Locked:
+                raise
+            except Exception as e:                                       # một câu lỗi không làm dừng cả truyện
+                traceback.print_exc()
+                say(ev="line", id=x["id"], error=str(e)[:200])
 
 
-def _sample(projects: Path, job: dict, engine) -> None:
+def _quick(projects: Path, job: dict, engine, say) -> dict:
+    """Làm nhanh: thu câu còn thiếu rồi xuất luôn, không chờ AI vẽ. Còn câu chưa chắc thì dừng để người dùng nghe."""
+    from ..story import studio
+    from ..voice.store import Store
+    if job["ids"]:
+        _record(projects, job, engine, say)
+    s = Store(projects / job["project"]); n = len(job["ids"])
+    if k := len(studio.todo(s)):
+        raise ValueError(f"Còn {k} câu chưa thu được. Xem các câu lỗi, sửa lời rồi bấm “Làm nhanh” lần nữa")
+    if k := len(studio.doubtful(s)):
+        raise ValueError(f"Đã thu xong, còn {k} câu khớp thấp. Mở mục “Khớp thấp”, nghe rồi đánh dấu đã nghe hoặc thu lại, sau đó bấm “Làm nhanh” lần nữa")
+    v = studio.export(s, None, job.get("name", ""), job["loai"], lambda done, total, msg: say(ev="step", done=n + done, total=n + total, msg=msg),
+                      nen=studio.quick_background(s))
+    return {"msg": f"Đã xuất {v['file']}", "res": {"n": v.get("n")}}
+
+
+def _sample(projects: Path, job: dict, engine, say) -> None:
     from ..voice.library import Library
     from ..voice.reading import to_spoken
     out = projects / job["out"]; out.parent.mkdir(parents=True, exist_ok=True)

@@ -47,7 +47,7 @@ class Publish(BaseModel):
 
 
 class Job(BaseModel):
-    kind: str = Field(pattern="^(vai|anh|nhac|xuat|xem_thu|dang)$")
+    kind: str = Field(pattern="^(vai|anh|nhac|xuat|xem_thu|dang|nhanh)$")
     chs: list[int] | None = None                    # None: mọi chương
     redo: bool = False
     mood: str = "story"
@@ -63,7 +63,7 @@ class Lock(BaseModel):
     da_nghe: bool
 
 
-def router(store: Callable[[str], Store], q, save_upload: Callable) -> APIRouter:
+def router(store: Callable[[str], Store], q, save_upload: Callable, lib) -> APIRouter:
     r = APIRouter()
 
     def story(slug: str, write: bool = False, any_kind: bool = False) -> Store:
@@ -142,6 +142,17 @@ def router(store: Callable[[str], Store], q, save_upload: Callable) -> APIRouter
             raise ValueError("Truyện chưa có chữ nào")
         if b.kind == "vai":
             return [q.add("vai", slug, f"{s.title}: đoán vai")]
+        if b.kind == "nhanh":
+            if q.active(slug):
+                raise ValueError("Truyện này còn việc trong hàng đợi. Chờ xong rồi bấm lại")
+            cfg = s.config(); rows = studio.todo(s)
+            for x in rows:
+                if not (ref := s.voice_for(x["role"], cfg)):
+                    raise ValueError("Hãy chọn giọng đọc trước khi thu")
+                lib.resolve(ref)
+            if not rows and (n := len(studio.doubtful(s))):
+                raise ValueError(f"Còn {n} câu khớp thấp. Nghe rồi đánh dấu đã nghe, hoặc thu lại")
+            return [q.add("nhanh", slug, f"{s.title}: làm nhanh", ids=[x["id"] for x in rows], loai=b.loai, name=b.name.strip() or s.title)]
         if b.kind == "dang":
             return [q.add("dang", slug, f"{s.title}: soạn tiêu đề và mô tả")]
         if b.kind == "nhac":

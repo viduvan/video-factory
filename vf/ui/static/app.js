@@ -1,7 +1,7 @@
 // VF Studio – các trang. Dữ liệu luôn lấy từ máy chủ; trang chỉ giữ thứ đang mở và thứ đang gõ dở.
 import { pageHelp } from './help.js';
 import { $, main, S, P, KIND, PLAY, h, vn, clock, toast, api, act, dialog, audio, play, stopPlay, drawPlayer, playBtn, cur, media, frame, loadProject, keep, quiet } from './lib.js';
-import { STORY, loadStory, presetPicker, guessRoles } from './story.js';
+import { STORY, loadStory, presetPicker, guessRoles, quickMake, quickState } from './story.js';
 import { FILM, loadFilm } from './film.js';
 import { PANEL, loadPanel, panelRefresh } from './panel.js';
 import { pageStore } from './kho.js';
@@ -55,12 +55,13 @@ function drawVoice() {
   const count = c => { const L = lines.filter(x => c == null || x.ch === c); return `${L.filter(x => x.tt === 'dat').length}/${L.length}`; };
   const chBtn = (c, t) => h('button', { className: 'quiet' + (S.ch === c ? ' on' : ''), 'data-k': 'ch' + c, onclick: () => { S.ch = c; drawVoice(); } }, h('span', {}, t), h('span', { className: 'num small' }, count(c)));
   const rows = shown(), v = S.voices?.find(x => x.ref === p.config.voice);
-  frame('thu', h('div', {},
+  frame('thu', h('div', {}, p.kind === 'truyen' ? quickState() : null,
     noVoice && !p.locked && p.lines.length ? h('div', { className: 'note' }, 'Chưa chọn giọng đọc cho dự án này. Bấm “Giọng & cách đọc” để chọn trước khi thu.') : null,
     h('div', { className: 'bar', style: 'margin-bottom:16px' },
       p.locked ? null : [h('button', { className: noVoice ? 'go' : '', 'data-k': 'cfg', onclick: act(voiceDialog) }, 'Giọng & cách đọc'),
         p.kind === 'truyen' && p.lines.some(x => /^\s*["“«\-–—]/.test(x.t) && !x.the) ? h('button', { 'data-k': 'vai', onclick: act(guessRoles) }, 'Đoán vai bằng Qwen3') : null,
-        h('button', { className: noVoice ? '' : 'go', 'data-k': 'rec', disabled: noVoice || !todo, onclick: record({ mode: 'thieu' }) }, todo ? `Thu ${todo} câu còn thiếu` : 'Đã thu đủ')],
+        h('button', { className: noVoice ? '' : 'go', 'data-k': 'rec', disabled: noVoice || !todo, onclick: record({ mode: 'thieu' }) }, todo ? `Thu ${todo} câu còn thiếu` : 'Đã thu đủ'),
+        p.kind === 'truyen' ? h('button', { 'data-k': 'nhanh', disabled: noVoice || !lines.length || S.jobs.some(j => j.project === p.slug && ['cho', 'chay'].includes(j.status)), title: 'Thu, nghe kiểm và xuất luôn trong một lần', onclick: act(quickMake) }, 'Làm nhanh') : null],
       h('button', { 'data-k': 'chain', onclick: () => { const x = shown().find(y => y.wav); x ? (P.key === x.id && stopPlay(), playLine(x, true)) : toast('Chưa có câu nào để nghe'); } }, 'Nghe liền mạch'),
       p.locked || noVoice || !rows.some(x => x.wav) ? null : h('button', { className: 'quiet', 'data-k': 'redo', onclick: act(redoShown) }, 'Thu lại các câu đang hiện'),
       h('span', { className: 'grow' }), h('span', { className: 'mute small num' }, `${v ? 'Giọng: ' + v.name + ' · ' : ''}${clock(lines.reduce((a, x) => a + (x.dai || 0), 0))} tiếng đọc · đã nghe ${lines.filter(x => x.da_nghe).length}/${lines.length}`)),
@@ -192,7 +193,7 @@ const JS = { cho: ['Đang chờ', 'warn'], chay: ['Đang chạy', 'ok'], xong: [
 function pageJobs() {
   document.title = 'Hàng đợi · VF Studio'; const act2 = p => act(async () => { await api('/jobs/' + p[0], p[1] || {}); await poll(); });
   const on = S.jobs.filter(j => ['cho', 'chay'].includes(j.status)).sort((a, b) => (b.status === 'chay') - (a.status === 'chay')), off = S.jobs.filter(j => !on.includes(j)).reverse();
-  const row = j => h('div', { className: 'job' }, h('div', { className: 'bar' }, h('span', { className: 'chip ' + JS[j.status][1] }, JS[j.status][0]), h('b', { className: 'grow' }, j.project ? h('a', { href: `#/p/${encodeURIComponent(j.project)}/${j.trang || { vf: 'dung',  anh: 'hinh', nhac: 'hinh', tai: 'hinh', nhap: 'hinh', xem_thu: 'xuat', xuat: 'xuat', dang: 'dang' }[j.kind] || 'thu'}` }, j.title) : j.title), h('span', { className: 'mute small num' }, j.kind === 'thu' ? `${j.done}/${j.total} câu · ` : j.kind === 'anh' ? `${j.done}/${j.total} · ` : '', j.created.slice(5, 16)),
+  const row = j => h('div', { className: 'job' }, h('div', { className: 'bar' }, h('span', { className: 'chip ' + JS[j.status][1] }, JS[j.status][0]), h('b', { className: 'grow' }, j.project ? h('a', { href: `#/p/${encodeURIComponent(j.project)}/${j.trang || { vf: 'dung', nhanh: j.status === 'xong' ? 'dang' : 'thu', anh: 'hinh', nhac: 'hinh', tai: 'hinh', nhap: 'hinh', xem_thu: 'xuat', xuat: 'xuat', dang: 'dang' }[j.kind] || 'thu'}` }, j.title) : j.title), h('span', { className: 'mute small num' }, j.kind === 'thu' ? `${j.done}/${j.total} câu · ` : j.kind === 'anh' ? `${j.done}/${j.total} · ` : '', j.created.slice(5, 16)),
     j.status === 'cho' ? [h('button', { className: 'quiet', onclick: act2([j.id + '/move', { delta: -1 }]) }, 'Lên trước'), h('button', { className: 'quiet', onclick: act2([j.id + '/move', { delta: 1 }]) }, 'Lùi lại')] : null,
     ['cho', 'chay'].includes(j.status) ? h('button', { onclick: act2([j.id + '/stop']) }, j.status === 'chay' ? 'Dừng' : 'Bỏ') : null),
     j.status === 'chay' ? h('div', { className: 'meter', style: 'margin-top:10px' }, h('i', { style: `width:${100 * j.done / j.total}%` })) : null,
@@ -213,7 +214,7 @@ async function poll() {
   if (route[0] === 'p' && pages()[route[2]]) { if (await pages().refresh(route[2])) lastJobs = k; return; }
   lastJobs = k;
   if (route[0] === 'viec') pageJobs();
-  if (route[0] === 'p' && route[2] !== 'loi' && S.p && !document.querySelector('dialog')) { const d = await api('/p/' + encodeURIComponent(S.p.slug)); if (JSON.stringify(d) !== S.seq) { if (S.open) S.takes = await api(`${cur()}/takes/${S.open}`); await refresh(); } }
+  if (route[0] === 'p' && route[2] !== 'loi' && S.p && !document.querySelector('dialog')) { const d = await api('/p/' + encodeURIComponent(S.p.slug)); if (JSON.stringify(d) !== S.seq || (S.jobs.some(j => j.project === S.p.slug && j.kind === 'nhanh') && quiet())) { if (S.open) S.takes = await api(`${cur()}/takes/${S.open}`); await refresh(); } }
 }
 async function go() {
   if (S.dirty && location.hash !== shownHash) {
