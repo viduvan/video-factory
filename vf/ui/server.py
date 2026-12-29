@@ -184,7 +184,7 @@ def create_app(projects: Path, port: int = 8787) -> FastAPI:
     # ---------- dự án ----------
     @app.get("/api/status")
     def status():
-        return {"gpu": gpu(), "jobs": q.list()}
+        return {"gpu": gpu(), "jobs": q.list(), "projects": str(projects)}
 
     @app.get("/api/projects")
     def list_projects():

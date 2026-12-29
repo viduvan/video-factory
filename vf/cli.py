@@ -246,20 +246,29 @@ def tts_import(project: Path, src: Path, prefix: str = typer.Option("", help="st
 @app.command()
 def ui(port: int = typer.Option(8787, help="cổng trên máy này"),
        projects: Path = typer.Option(Path(__file__).resolve().parent.parent / "projects", help="thư mục chứa các phim"),
-       browser: bool = typer.Option(True, help="tự mở trình duyệt")):
+       browser: bool = typer.Option(True, help="tự mở trình duyệt"),
+       shortcut: bool = typer.Option(False, "--tao-bieu-tuong", help="chỉ tạo biểu tượng VF Studio trong danh sách ứng dụng và ngoài màn hình")):
     """Mở VF Studio: giao diện web chạy trên máy (chỉ máy này truy cập được)."""
+    if shortcut:
+        from .ui.shortcut import install
+        typer.echo("Đã tạo:\n" + "\n".join(f"  {f}" for f in install())); return
     require()
-    import socket, threading, webbrowser
+    import os, signal, threading, webbrowser
+    from .ui import find
+    port, running = find.port(port, projects)
+    url = f"http://127.0.0.1:{port}"
+    if running:
+        typer.echo(f"VF Studio đang mở sẵn: {url}")
+        if browser:
+            webbrowser.open(url)
+        return
     import uvicorn
     from .ui.server import create_app
-    url = f"http://127.0.0.1:{port}"
-    with socket.socket() as s:
-        if s.connect_ex(("127.0.0.1", port)) == 0:
-            typer.echo(f"Cổng {port} đang được dùng. Nếu VF Studio đã mở, vào {url}; nếu không, chạy: vf ui --port {port + 1}")
-            raise typer.Exit(1)
     if browser:
-        threading.Timer(1.2, webbrowser.open, [url]).start()
-    typer.echo(f"VF Studio: {url}  (Ctrl+C để tắt)")
+        threading.Thread(target=lambda: find.wait(port) and webbrowser.open(url), daemon=True).start()
+    typer.echo(f"VF Studio: {url}\nGiữ cửa sổ này mở trong lúc làm. Tắt: Ctrl+C hoặc đóng cửa sổ.")
+    if hasattr(signal, "SIGHUP"):                                          # đóng cửa sổ terminal cũng tắt gọn như Ctrl+C
+        signal.signal(signal.SIGHUP, lambda *_: os.kill(os.getpid(), signal.SIGTERM))
     uvicorn.run(create_app(projects, port), host="127.0.0.1", port=port, log_level="warning")
 
 
