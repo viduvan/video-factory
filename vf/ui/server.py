@@ -71,6 +71,7 @@ class Config(BaseModel):
     voice: str | None = None
     roles: dict[str, str] | None = None
     pron: dict[str, str] | None = None
+    toc_do: float | None = Field(default=None, ge=0.7, le=1.5)
 
 
 class Record(BaseModel):

@@ -135,7 +135,7 @@ def join_voice(items: list[tuple[dict, float]], root: Path, out: Path, speed: fl
             cues.append(Cue(s / SR / speed, n / SR / speed, CUE_TAG.sub("", x["t"]).strip(), "Narr" if x["role"] == "narrator" else "Dial", x["role"], x["id"]))
             if x is not items[-1][0]:                                # sau câu cuối chỉ có đuôi phim, không cộng thêm nghỉ chương
                 hush(min(pause, MAX_PAUSE * speed))
-        hush(tail)
+        hush(min(tail, 3.2 * speed))                                 # đọc chậm thì đoạn đuôi cũng giãn ra: giữ dưới ngưỡng lặng
     if speed != 1.0:
         run(["-i", raw, "-af", f"atempo={speed}", "-c:a", "pcm_s16le", out]); raw.unlink()
     else:
@@ -282,7 +282,7 @@ def export(store: Store, chs: list[int] | None = None, name: str = "", kind: str
             j = store.current(x["id"])
             if t >= 60 or not j:
                 break
-            short.append((x, p)); t += j["dai"] + p
+            short.append((x, p)); t += (j["dai"] + p) / store.speed()
         pick = short
         if not pick:
             raise ValueError("Chương này chưa thu câu nào")
@@ -300,7 +300,7 @@ def export(store: Store, chs: list[int] | None = None, name: str = "", kind: str
     with tempfile.TemporaryDirectory(dir=out, prefix=".tam_") as d:
         tmp = Path(d)
         step(0, "Ghép giọng")
-        cues, total = join_voice(pick, store.root, tmp / "giong.wav", store.proj.tts.narrator.speed)
+        cues, total = join_voice(pick, store.root, tmp / "giong.wav", store.speed())
         step(1, "Trộn nhạc")
         bed = None
         if cfg["nhac"]["bat"] and cfg["nhac"]["files"]:

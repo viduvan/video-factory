@@ -160,3 +160,13 @@ def test_story_without_music_has_no_long_silence_at_the_end(tmp_path):
         sf.write(str(tmp_path / f"giong/cau/{i}.wav"), .3 * np.sin(2 * np.pi * 220 * t), 48000)
     cues, total = studio.join_voice([({"id": i, "t": "Câu.", "role": "narrator"}, 4.0) for i in "ab"], tmp_path, tmp_path / "ra.wav")
     assert cues[1].start - cues[0].end < 4 and 1.5 < total - cues[1].end < 3
+
+
+def test_reading_speed_changes_the_film_not_the_takes(tale):
+    s = record(tale); base = s.speed(); was = s.view(); wavs = {p: p.read_bytes() for p in (tale / "giong/cau").glob("*.wav")}
+    a = studio.export(s, kind="am_thanh")
+    for v in (0.7, 1.5):
+        s.save_config({"toc_do": v}); s = Store(tale); b = studio.export(s, kind="am_thanh")
+        assert s.speed() == pytest.approx(base * v) and not studio.todo(s) and all(x["ok"] for x in b["do"] if x["ten"] in ("Khoảng lặng dài nhất", "Phụ đề", "Độ dài hình và tiếng", "Độ to"))
+        assert (b["giay"] > a["giay"]) == (v < 1) and s.view()["lines"][0]["dai"] == pytest.approx(was["lines"][0]["dai"] / v)
+    assert wavs == {p: p.read_bytes() for p in (tale / "giong/cau").glob("*.wav")}
