@@ -1,12 +1,13 @@
 """Xuất phim tư liệu: mốc → tiếng → cảnh → chữ → ghép → đo. Xem thử 540p hoặc bản đầy đủ, cả phim hoặc vài chương."""
 from __future__ import annotations
 import re, subprocess, tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from .. import release
 from ..core.audio import Cue
 from ..core import kho
 from ..core.kho import Kho, key
-from ..core.ffmpeg import run
+from ..core.video import enc
 from ..core.video.brand import watermark_filter
 from ..voice import files as F
 from ..voice.store import Store
@@ -63,26 +64,28 @@ def export(store: Store, chs: list[int] | None = None, name: str = "", kind: str
     A, B = fa / fps, fb / fps
     S = [{**s, "a": max(s["a"], fa), "b": min(s["b"], fb), "ss": s["ss"] + max(0, fa - s["a"]) / fps * s["toc"]} for s in m["S"] if s["a"] < fb and s["b"] > fa]
     v = store.proj.video.model_copy(update={"fps": fps, **({"width": 960, "height": 540} if kind == "thu" else {})}); cache, out = cache_of(store), release.folder(store.root)
-    with tempfile.TemporaryDirectory(dir=out, prefix=".tam_") as t:
-        tmp = Path(t); step(2, "Trộn tiếng"); sound = _audio(film, m, cache)
+    with tempfile.TemporaryDirectory(dir=out, prefix=".tam_") as t, ThreadPoolExecutor(2) as side:
+        tmp = Path(t); step(2, "Trộn tiếng và vẽ đồ hoạ"); mixing = side.submit(_audio, film, m, cache)      # tiếng và hình không chờ nhau
         bad += dohoa.prepare(film, m, S, cache, lambda i, n: step(8 + 12 * i // n, f"Vẽ đồ hoạ {i}/{n}"))
         clips = hinh.render(film, S, v, cache, lambda done, total, msg: step(20 + 45 * done // total, f"{msg} {done}/{total}"))
+        step(63, "Chờ trộn tiếng"); sound = mixing.result()
         step(65, "Ghép phim"); (tmp / "ds.txt").write_text("".join(f"file '{str(p).replace(chr(39), chr(39) + chr(92) + chr(39) * 2)}'\n" for p in clips), encoding="utf-8")
         chu.write_ass(chu.cut_window(m["E"], A, B, 1), tmp / "chu.ass"); subs = chu.cut_window(chu.subtitles(O, d), A, B); srt = chu.write_srt(subs, tmp / "phu_de.srt")
         esc = lambda p: str(p).replace("\\", "\\\\").replace(":", "\\:").replace("'", "\\'")
         b = store.proj.brand; vf = [f"setpts=N/{fps}/TB", f"ass='{esc(tmp / 'chu.ass')}':fontsdir='{esc(FONTS)}'", watermark_filter(b.watermark_text, b.watermark_opacity, v.height) if d["logo"] else "", f"fade=t=out:st={max(0, B - A - .8):.3f}:d=0.8"]
         ra = tmp / "phim.mp4"
-        run(["-f", "concat", "-safe", 0, "-i", tmp / "ds.txt", "-ss", f"{A:.4f}", "-t", f"{B - A:.4f}", "-i", sound, "-i", srt, "-vf", ",".join(x for x in vf if x), "-map", "0:v", "-map", "1:a", *(["-map", "2"] if subs else []),
+        enc.run(["-f", "concat", "-safe", 0, "-i", tmp / "ds.txt", "-ss", f"{A:.4f}", "-t", f"{B - A:.4f}", "-i", sound, "-i", srt, "-vf", ",".join(x for x in vf if x), "-map", "0:v", "-map", "1:a", *(["-map", "2"] if subs else []),
              "-frames:v", sum(s["b"] - s["a"] for s in S), "-vsync", "passthrough",                 # nối bằng concat hay dư 1–2 khung: đánh số lại cho đúng mốc
-             "-c:v", "libx264", "-crf", v.crf if kind == "video" else 26, "-preset", v.preset, "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "192k", "-ar", 48000,
+             enc.H264(v.crf if kind == "video" else 26, v.preset), "-c:a", "aac", "-b:a", "192k", "-ar", 48000,
              *(["-c:s", "mov_text", "-metadata:s:s:0", "language=vie", "-disposition:s:0", "0"] if subs else []), "-movflags", "+faststart", ra])
         if kind == "thu":
             ra.replace(out / "xem_thu.mp4"); return {"file": "ban_xuat/xem_thu.mp4", "bad": bad}
         step(92, "Đo chất lượng")
         from ..story.studio import measure
         said = [o for o in O if o.get("t") and A <= o["s"] < B]; diem = [store.current(o["id"]).get("diem", 0) for o in said]
+        black = side.submit(_black, ra)
         do = measure(ra, [Cue(a, b, t) for a, b, t in subs], B - A, diem or [1.0], 3, [o["v"] - A for o in said])
-        dark, no = _black(ra), [k for k in {s["nguon"] for s in S} if not d["nguon"][k].get("ghi") and not d["nguon"][k].get("khong_ghi")]
+        dark, no = black.result(), [k for k in {s["nguon"] for s in S} if not d["nguon"][k].get("ghi") and not d["nguon"][k].get("khong_ghi")]
         row = lambda ten, ok, val, can, cho=(): {"ten": ten, "ok": ok, "gia_tri": val, "can": can, **({"cho": [[round(t, 2), s] for t, s in cho][:50]} if not ok and cho else {})}; at = {o["id"]: o["s"] - A for o in O if A <= o["s"] < B}
         must = [x for x in bad if not x.get("nhe")]                            # đứng hình ở cuối nguồn có thể là cố ý: chỉ nhắc
         dark = [x for x in dark if float(x) < B - A - 1.2]                     # tối dần ở cuối phim là cố ý

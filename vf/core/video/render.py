@@ -6,12 +6,14 @@ from pathlib import Path
 from ..kho import Kho, key
 from ..ffmpeg import run, duration, has_audio
 from ..log import get
+from . import enc
 from .brand import watermark_filter
 
 log = get("vf.video")
 
 
 def _enc(v):
+    """Cho các đoạn ngắn sẽ được nối bằng "-c copy": mọi đoạn phải cùng một bộ nén nên luôn là libx264."""
     return ["-c:v", "libx264", "-crf", str(v.crf), "-preset", v.preset, "-pix_fmt", "yuv420p"]
 
 
@@ -92,7 +94,7 @@ def mux(video: Path, audio: Path, out: Path, srt: Path | None = None, lang: str 
 
 
 def burn_subs(video: Path, ass: Path, out: Path, vcfg) -> Path:
-    run(["-i", video, "-vf", f"ass={ass}", "-c:a", "copy"] + _enc(vcfg) + [out])
+    enc.run(["-i", video, "-vf", f"ass={ass}", "-c:a", "copy", enc.H264(vcfg.crf, vcfg.preset), out])
     return out
 
 
@@ -115,8 +117,7 @@ def xfade_chain(items: list[tuple[Path, float, str, float]], out: Path, vcfg, fa
         fc.append(f"[{pa}][a{i}]acrossfade=d={td}:c1=tri:c2=tri[y{i}]")
         pv, pa = f"x{i}", f"y{i}"
     fc.append(f"[{pv}]fade=t=in:st=0:d={fade_in},fade=t=out:st={total - fade_out:.2f}:d={fade_out}[vo]")
-    run(inp + ["-filter_complex", ";".join(fc), "-map", "[vo]", "-map", f"[{pa}]"] + _enc(vcfg)
-        + ["-c:a", "pcm_s16le", out])
+    enc.run(inp + ["-filter_complex", ";".join(fc), "-map", "[vo]", "-map", f"[{pa}]", enc.H264(vcfg.crf, vcfg.preset), "-c:a", "pcm_s16le", out])
     return starts, total
 
 
