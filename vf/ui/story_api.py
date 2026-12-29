@@ -145,14 +145,17 @@ def router(store: Callable[[str], Store], q, save_upload: Callable, lib) -> APIR
         if b.kind == "nhanh":
             if q.active(slug):
                 raise ValueError("Truyện này còn việc trong hàng đợi. Chờ xong rồi bấm lại")
-            cfg = s.config(); rows = studio.todo(s)
+            if not chs:
+                raise ValueError("Chưa chọn chương nào")
+            pick = None if len(chs) == len(names) else chs
+            cfg = s.config(); rows = studio.todo(s, pick)
             for x in rows:
                 if not (ref := s.voice_for(x["role"], cfg)):
                     raise ValueError("Hãy chọn giọng đọc trước khi thu")
                 lib.resolve(ref)
-            if not rows and (n := len(studio.doubtful(s))):
+            if not rows and (n := len(studio.doubtful(s, pick))):
                 raise ValueError(f"Còn {n} câu khớp thấp. Nghe rồi đánh dấu đã nghe, hoặc thu lại")
-            return [q.add("nhanh", slug, f"{s.title}: làm nhanh", ids=[x["id"] for x in rows], loai=b.loai, name=b.name.strip() or s.title)]
+            return [q.add("nhanh", slug, f"{s.title}: làm nhanh", ids=[x["id"] for x in rows], loai=b.loai, chs=pick, name=b.name.strip() or studio.name_for(s, pick))]
         if b.kind == "dang":
             return [q.add("dang", slug, f"{s.title}: soạn tiêu đề và mô tả", **big(s))]
         if b.kind == "nhac":
@@ -172,7 +175,7 @@ def router(store: Callable[[str], Store], q, save_upload: Callable, lib) -> APIR
             return [q.add("xem_thu", slug, f"{s.title}: xem thử", chs=chs[:1] if b.chs is None else chs)]
         ready(s, chs)
         groups = [chs[i:i + b.tap] for i in range(0, len(chs), b.tap)] if b.tap else [chs]
-        name = b.name.strip() or s.title
+        name = b.name.strip() or (s.title if b.tap else studio.name_for(s, chs))
         out = []
         for k, g in enumerate(groups, 1):
             t = f"{name} – Tập {k}" if len(groups) > 1 else name

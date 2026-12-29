@@ -151,8 +151,8 @@ def draw(store: Store, chs: list[int], engine: str, redo: bool, say=lambda **k: 
         d = studio.pictures(store); p = d["ch"][str(c)]
         seed = random.randrange(1, 10 ** 6) if redo else p["seed"]
         img = gen.image_cached(f"{p['prompt']}, {d['style']}", cache, engine, 1344, 768, seed=seed)
-        F.copy(img, store.root / f"hinh/ch{c:03d}_{seed}.png")
-        studio.save_picture(store, c, seed=seed, file=f"hinh/ch{c:03d}_{seed}.png")
+        rel = f"hinh/ch{c:03d}_{img.stem[:8]}.png"; F.copy(img, store.root / rel)      # tên theo nội dung: chương đổi chỗ không đè ảnh của nhau
+        studio.save_picture(store, c, seed=seed, file=rel)
 
 
 # ---------- nhạc ----------

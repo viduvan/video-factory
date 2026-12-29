@@ -253,9 +253,20 @@ def quick_background(store: Store) -> dict:
     return {**nen, "files": files} if files else {**nen, "kieu": "mau", "files": []}
 
 
-def doubtful(store: Store) -> list[dict]:
+def name_for(store: Store, chs: list[int] | None) -> str:
+    """Tên bản xuất khi người dùng không đặt: có ghi chương nếu không xuất cả truyện."""
+    names = store.chapters(store.lines()); L = [names[c] for c in names if chs is None or c in chs]
+    if len(L) in (0, len(names)):
+        return store.title
+    short = lambda t: re.split(r"[:.–-]", t)[0].strip() or t                          # noqa: E731
+    cs = sorted(c for c in names if c in chs); run_ = cs[-1] - cs[0] == len(cs) - 1
+    what = L[0] if len(L) == 1 else f"{short(L[0])} đến {short(L[-1])}" if run_ and len(L) > 2 else ", ".join(short(t) for t in L)
+    return f"{store.title[:60]} – {what}"[:100]
+
+
+def doubtful(store: Store, chs: list[int] | None = None) -> list[dict]:
     """Câu máy nghe thấy lệch lời mà bạn chưa nghe xác nhận hay tự chọn lượt."""
-    return [x for x in store.view()["lines"] if x["tt"] == "thap" and not x["da_nghe"] and not x["nguoi_chon"]]
+    return [x for x in store.view()["lines"] if (chs is None or x["ch"] in chs) and x["tt"] == "thap" and not x["da_nghe"] and not x["nguoi_chon"]]
 
 
 def export(store: Store, chs: list[int] | None = None, name: str = "", kind: str = "video", say=lambda **k: None, nen: dict | None = None) -> dict:

@@ -5,6 +5,7 @@ import { STORY, loadStory, presetPicker, guessRoles, quickMake, quickState } fro
 import { FILM, loadFilm } from './film.js';
 import { PANEL, loadPanel, panelRefresh } from './panel.js';
 import { pageStore } from './kho.js';
+import { renameProject, deleteProject, chapterDialog, chapterList, canEdit } from './edit.js';
 
 // ---------- dự án ----------
 async function pageProjects(live = () => true) {
@@ -13,11 +14,13 @@ async function pageProjects(live = () => true) {
   document.title = 'Dự án · VF Studio';
   main.replaceChildren(h('div', { className: 'bar', style: 'margin-bottom:20px' }, h('h1', { className: 'grow' }, 'Dự án'),
     h('button', { className: 'go', onclick: () => newProject('truyen') }, '+ Truyện audio'), h('button', { className: 'go', onclick: () => newProject('tulieu') }, '+ Phim tư liệu'), h('button', { onclick: act(newPanel) }, '+ Loại khác')),
-    ours.length ? h('div', { className: 'list' }, ours.map(x => h('a', { className: 'proj', href: `#/p/${encodeURIComponent(x.slug)}/${isPanel(x.kind) ? 'dung' : 'thu'}` },
-      h('div', {}, h('b', {}, x.title), h('span', { className: 'small mute' }, x.slug)),
+    ours.length ? h('div', { className: 'list' }, ours.map(x => h('div', { className: 'proj' },
+      h('div', {}, h('a', { className: 'open', href: `#/p/${encodeURIComponent(x.slug)}/${isPanel(x.kind) ? 'dung' : 'thu'}` }, x.title), h('span', { className: 'small mute' }, x.slug)),
       h('div', {}, x.locked ? h('span', { className: 'chip ok' }, 'Đã chốt') : h('span', { className: 'small mute' }, KIND[x.kind])),
       isPanel(x.kind) ? h('div', { className: 'small mute' }, x.trang_thai) : h('div', {}, h('div', { className: 'meter' }, h('i', { style: `width:${100 * x.ok / (x.total || 1)}%` }), h('i', { className: 'low', style: `width:${100 * x.low / (x.total || 1)}%` })),
-        h('div', { className: 'small mute num', style: 'margin-top:5px' }, x.total ? `${x.ok}/${x.total} câu đạt${x.low ? `, ${x.low} khớp thấp` : ''} · ${clock(x.seconds)}` : 'Chưa có lời')))))
+        h('div', { className: 'small mute num', style: 'margin-top:5px' }, x.total ? `${x.ok}/${x.total} câu đạt${x.low ? `, ${x.low} khớp thấp` : ''} · ${clock(x.seconds)}` : 'Chưa có lời')),
+      h('div', { className: 'tools' }, x.locked ? null : h('button', { className: 'quiet', 'aria-label': `Đổi tên ${x.title}`, onclick: act(async () => { if (await renameProject(x)) await pageProjects(); }) }, 'Đổi tên'),
+        h('button', { className: 'quiet', 'aria-label': `Xoá ${x.title}`, onclick: act(async () => { if (await deleteProject(x)) await pageProjects(); }) }, 'Xoá')))))
       : h('div', { className: 'list empty' }, h('p', {}, 'Chưa có dự án nào. Bấm “+ Truyện audio” hoặc “+ Phim tư liệu” để bắt đầu.'), h('p', {}, h('a', { href: '#/huong-dan' }, 'Xem hướng dẫn từng bước'))),
     rest.length ? h('details', { style: 'margin-top:22px' }, h('summary', { className: 'mute' }, `${rest.length} thư mục chưa mở được trong phòng thu`),
       h('ul', { className: 'mute small' }, rest.map(x => h('li', {}, x.title, x.msg ? `: ${x.msg}` : '')))) : '');
@@ -49,9 +52,10 @@ const record = body => act(async () => { await api(cur() + '/record', body); toa
 async function refresh() { await loadProject(S.p.slug); keep(drawVoice); }
 
 function drawVoice() {
-  const p = S.p, lines = p.lines.filter(x => x.tt !== 'goc'), todo = lines.filter(FILTER.todo[1]).length, busy = new Set(p.busy), noVoice = lackVoice();
+  const p = S.p, lines = p.lines.filter(x => x.tt !== 'goc'), all = lines.filter(FILTER.todo[1]), busy = new Set(p.busy), noVoice = lackVoice();
   const chs = [...new Set(p.lines.map(x => x.ch))]; if (S.ch != null && !chs.includes(S.ch)) S.ch = null;
   if (S.ch == null && p.lines.length > 300) S.ch = chs[0];
+  const here = S.ch == null ? all : all.filter(x => x.ch === S.ch), todo = here.length;
   const count = c => { const L = lines.filter(x => c == null || x.ch === c); return `${L.filter(x => x.tt === 'dat').length}/${L.length}`; };
   const chBtn = (c, t) => h('button', { className: 'quiet' + (S.ch === c ? ' on' : ''), 'data-k': 'ch' + c, onclick: () => { S.ch = c; drawVoice(); } }, h('span', {}, t), h('span', { className: 'num small' }, count(c)));
   const rows = shown(), v = S.voices?.find(x => x.ref === p.config.voice);
@@ -60,13 +64,15 @@ function drawVoice() {
     h('div', { className: 'bar', style: 'margin-bottom:16px' },
       p.locked ? null : [h('button', { className: noVoice ? 'go' : '', 'data-k': 'cfg', onclick: act(voiceDialog) }, 'Giọng & cách đọc'),
         p.kind === 'truyen' && p.lines.some(x => /^\s*["“«\-–—]/.test(x.t) && !x.the) ? h('button', { 'data-k': 'vai', onclick: act(guessRoles) }, 'Đoán vai bằng Qwen3') : null,
-        h('button', { className: noVoice ? '' : 'go', 'data-k': 'rec', disabled: noVoice || !todo, onclick: record({ mode: 'thieu' }) }, todo ? `Thu ${todo} câu còn thiếu` : 'Đã thu đủ'),
+        h('button', { className: noVoice ? '' : 'go', 'data-k': 'rec', disabled: noVoice || !todo, onclick: record({ ids: here.map(x => x.id) }) }, S.ch == null ? (todo ? `Thu ${todo} câu còn thiếu` : 'Đã thu đủ') : todo ? `Thu ${todo} câu của chương này` : 'Chương này đã thu đủ'),
+        all.length > todo ? h('button', { className: 'quiet', 'data-k': 'recall', disabled: noVoice, onclick: record({ mode: 'thieu' }) }, `Thu mọi chương (${all.length} câu)`) : null,
         p.kind === 'truyen' ? h('button', { 'data-k': 'nhanh', disabled: noVoice || !lines.length || S.jobs.some(j => j.project === p.slug && ['cho', 'chay'].includes(j.status)), title: 'Thu, nghe kiểm và xuất luôn trong một lần', onclick: act(quickMake) }, 'Làm nhanh') : null],
       h('button', { 'data-k': 'chain', onclick: () => { const x = shown().find(y => y.wav); x ? (P.key === x.id && stopPlay(), playLine(x, true)) : toast('Chưa có câu nào để nghe'); } }, 'Nghe liền mạch'),
       p.locked || noVoice || !rows.some(x => x.wav) ? null : h('button', { className: 'quiet', 'data-k': 'redo', onclick: act(redoShown) }, 'Thu lại các câu đang hiện'),
       h('span', { className: 'grow' }), h('span', { className: 'mute small num' }, `${v ? 'Giọng: ' + v.name + ' · ' : ''}${clock(lines.reduce((a, x) => a + (x.dai || 0), 0))} tiếng đọc · đã nghe ${lines.filter(x => x.da_nghe).length}/${lines.length}`)),
     h('div', { className: 'studio' },
-      h('div', { className: 'chs', role: 'group', 'aria-label': 'Chương' }, p.lines.length <= 300 ? chBtn(null, 'Tất cả') : null, chs.map(c => chBtn(c, p.chapters[c]))),
+      h('div', { className: 'side' }, h('div', { className: 'chs', role: 'group', 'aria-label': 'Chương' }, p.lines.length <= 300 ? chBtn(null, 'Tất cả') : null, chs.map(c => chBtn(c, p.chapters[c]))),
+        canEdit() ? h('div', { className: 'sidebtn' }, S.ch == null ? null : h('button', { 'data-k': 'chedit', onclick: act(async () => { const r = await chapterDialog(S.ch); if (r != null) { S.ch = r; drawVoice(); } }) }, 'Sửa chương này'), h('button', { 'data-k': 'chadd', onclick: act(async () => { const r = await chapterDialog(); if (r != null) { S.ch = r; drawVoice(); } }) }, '+ Thêm chương')) : null),
       h('div', {}, h('div', { className: 'bar', style: 'margin-bottom:10px' }, Object.entries(FILTER).map(([k, [t]]) => h('button', { className: 'quiet' + (S.filter === k ? ' on' : ''), 'aria-pressed': String(S.filter === k), 'data-k': 'f' + k, onclick: () => { S.filter = k; drawVoice(); } }, t)),
         h('span', { className: 'grow' }), h('span', { className: 'small mute' }, h('kbd', {}, 'Cách'), ' nghe  ', h('kbd', {}, 'J'), ' ', h('kbd', {}, 'K'), ' câu sau, trước  ', h('kbd', {}, 'H'), ' đã nghe')),
         rows.length ? h('div', { className: 'list' }, rows.map(x => lineRow(x, busy))) : h('div', { className: 'list empty' }, p.lines.length ? 'Không có câu nào trong mục này.' : h('p', {}, 'Chưa có lời đọc. Sang bước đầu để nhập.'))))));
@@ -133,8 +139,14 @@ function drawStory() {
   frame('loi', h('div', {}, saveBar(async () => { await api(cur() + '/text', { etag: S.p.etag, text: t.value }, 'PUT'); await saved(drawStory); }),
     h('p', { className: 'mute small' }, `${chs.length} chương, ${S.p.lines.length} câu. Mỗi đoạn cách nhau một dòng trống; “Chương 1: …” mở chương mới; [Mẹ] ở đầu đoạn để dùng giọng của Mẹ. Chỉ đoạn được sửa phải thu lại.`),
     S.p.chi_doc ? h('div', { className: 'note' }, 'Truyện này đọc từ file Word. Hãy sửa trong Word rồi tải lại trang.') : null,
-    h('div', { className: 'write' }, t, h('div', {}, presetPicker(), h('h2', {}, 'Chương'), h('ol', { className: 'toc' }, Object.entries(S.p.chapters).map(([c, n]) => h('li', {}, h('span', {}, n), h('span', { className: 'mute small num' }, `${S.p.lines.filter(x => x.ch === +c).length} câu`)))),
+    h('div', { className: 'write' }, t, h('div', {}, chapterList(() => keep(drawStory)), canEdit() ? h('button', { className: 'quiet', style: 'margin:0 0 14px -9px', onclick: () => cutHere(t) }, 'Tách chương tại con trỏ') : null, presetPicker(),
       h('p', { className: 'small mute' }, 'Viết [cười], [thở dài] hoặc [hắng giọng] ngay trong câu để giọng đọc làm theo. Ba thẻ này không hiện trong phụ đề.')))));
+}
+/** Chèn dòng tên chương vào đầu đoạn đang đặt con trỏ; chỉ thành thật khi bấm Lưu lời. */
+function cutHere(t) {
+  const v = t.value, k = t.selectionStart, m = [...v.slice(0, k).matchAll(/\n[^\S\n]*\n\s*/g)].at(-1), i = m ? m.index + m[0].length : 0;
+  const n = Math.max(0, ...[...v.matchAll(/^\s*Chương\s+(\d+)/gim)].map(m => +m[1])) + 1, name = `Chương ${n}`;
+  t.setRangeText(`${name}\n\n`, i, i); t.focus(); t.setSelectionRange(i, i + name.length); touch(); toast('Đã chèn tên chương. Sửa tên nếu cần rồi bấm “Lưu lời”');
 }
 function drawLines(L = S.p.lines.map(x => ({ ...x })), focus = null) {
   const ro = S.p.locked, re = f => { touch(); drawLines(L, f); }, rows = []; let ch = null;

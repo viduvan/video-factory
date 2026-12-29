@@ -88,6 +88,11 @@ class Queue:
         with self.cv:
             return any(j["project"] == project and j["status"] in ACTIVE for j in self.jobs)
 
+    def drop(self, project: str) -> None:
+        """Bỏ các việc đã qua của một dự án vừa xoá."""
+        with self.cv:
+            self.jobs = [j for j in self.jobs if j["project"] != project or j["status"] in ACTIVE]; self._save()
+
     def close(self) -> None:
         with self.cv:
             self.closed = True; self._kill(); self.cv.notify_all()

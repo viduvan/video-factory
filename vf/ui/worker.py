@@ -190,17 +190,17 @@ def _record(projects: Path, job: dict, engine, say) -> None:
 
 
 def _quick(projects: Path, job: dict, engine, say) -> dict:
-    """Làm nhanh: thu câu còn thiếu rồi xuất luôn, không chờ AI vẽ. Còn câu chưa chắc thì dừng để người dùng nghe."""
+    """Làm nhanh (các chương đã chọn hoặc cả truyện): thu câu còn thiếu rồi xuất luôn, không chờ AI vẽ. Còn câu chưa chắc thì dừng để người dùng nghe."""
     from ..story import studio
     from ..voice.store import Store
     if job["ids"]:
         _record(projects, job, engine, say)
-    s = Store(projects / job["project"]); n = len(job["ids"])
-    if k := len(studio.todo(s)):
+    s, chs = Store(projects / job["project"]), job.get("chs"); n = len(job["ids"])
+    if k := len(studio.todo(s, chs)):
         raise ValueError(f"Còn {k} câu chưa thu được. Xem các câu lỗi, sửa lời rồi bấm “Làm nhanh” lần nữa")
-    if k := len(studio.doubtful(s)):
+    if k := len(studio.doubtful(s, chs)):
         raise ValueError(f"Đã thu xong, còn {k} câu khớp thấp. Mở mục “Khớp thấp”, nghe rồi đánh dấu đã nghe hoặc thu lại, sau đó bấm “Làm nhanh” lần nữa")
-    v = studio.export(s, None, job.get("name", ""), job["loai"], lambda done, total, msg: say(ev="step", done=n + done, total=n + total, msg=msg),
+    v = studio.export(s, chs, job.get("name", ""), job["loai"], lambda done, total, msg: say(ev="step", done=n + done, total=n + total, msg=msg),
                       nen=studio.quick_background(s))
     return {"msg": f"Đã xuất {v['file']}", "res": {"n": v.get("n")}}
 
