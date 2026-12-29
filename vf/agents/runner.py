@@ -3,7 +3,7 @@ from __future__ import annotations
 import hashlib, json
 from pathlib import Path
 from .. import config
-from ..core.cache import Cache
+from ..core import kho
 from ..core.llm import OllamaLLM, CachedLLM
 from .base import Context
 from .orchestrator import Orchestrator
@@ -18,6 +18,13 @@ def _hash_artifacts(rep) -> str:
     return h.hexdigest()[:16]
 
 
+def verdict(appr: dict, task: str, h: str) -> dict | None:
+    """What the user decided about this exact version, now or earlier. A run replays from the first version,
+    so a version sent back long ago must still count as sent back."""
+    a = appr.get(task) or {}
+    return next((x for x in [a, *a.get("truoc", [])] if x.get("hash") == h), None)
+
+
 def file_gate(out: Path, auto: bool = False):
     appr_p, pend_p = out / "approvals.json", out / "pending_approval.json"
 
@@ -26,8 +33,8 @@ def file_gate(out: Path, auto: bool = False):
             return True, "auto-approve"
         h = _hash_artifacts(rep)
         appr = json.loads(appr_p.read_text(encoding="utf-8")) if appr_p.exists() else {}
-        a = appr.get(task.id)
-        if a and a.get("hash") == h:
+        a = verdict(appr, task.id, h)
+        if a:
             pend_p.unlink(missing_ok=True)
             return bool(a["ok"]), a.get("note", "")
         pend_p.write_text(json.dumps({"task": task.id, "hash": h, "check": [c.desc for c in crits],
@@ -42,7 +49,9 @@ def decide(project: Path, ok: bool, note: str = "") -> str:
     pend = json.loads((out / "pending_approval.json").read_text(encoding="utf-8"))
     appr_p = out / "approvals.json"
     appr = json.loads(appr_p.read_text(encoding="utf-8")) if appr_p.exists() else {}
-    appr[pend["task"]] = {"ok": ok, "note": note or ("đã duyệt" if ok else "từ chối"), "hash": pend["hash"]}
+    old = appr.get(pend["task"]) or {}
+    past = [x for x in [{k: v for k, v in old.items() if k != "truoc"}, *old.get("truoc", [])] if x and x.get("hash") != pend["hash"]]
+    appr[pend["task"]] = {"ok": ok, "note": note or ("đã duyệt" if ok else "từ chối"), "hash": pend["hash"], **({"truoc": past} if past else {})}
     appr_p.write_text(json.dumps(appr, ensure_ascii=False, indent=2), encoding="utf-8")
     return pend["task"]
 
@@ -50,7 +59,7 @@ def decide(project: Path, ok: bool, note: str = "") -> str:
 def build(project: Path, llm=None, auto_approve: bool = False):
     proj = config.load(project)
     out = proj.p(proj.out_dir); out.mkdir(parents=True, exist_ok=True)
-    cache = Cache(proj.p(proj.cache_dir))
+    cache = kho.of(proj.root)
     if llm is None and proj.llm.provider == "ollama":
         llm = OllamaLLM(proj.llm.model, proj.llm.host, num_ctx=proj.llm.num_ctx)
     if llm is not None:

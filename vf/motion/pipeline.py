@@ -3,7 +3,7 @@ from __future__ import annotations
 import hashlib, json, subprocess, unicodedata
 from pathlib import Path
 from ..config import Project
-from ..core.cache import Cache
+from ..core import kho
 from ..core.tts import TTSService, Line
 from ..core import audio as A, publish as P
 from ..core.ffmpeg import run, duration
@@ -79,29 +79,33 @@ def _asset(base: Path | None, ref: str | None) -> str | None:
     return f.as_uri()
 
 
-def build_data(script: MotionScript, tl, watermark: list[str], base: Path | None = None) -> dict:
+def build_data(script: MotionScript, tl, watermark: list[str], base: Path | None = None, when=None) -> dict:
+    """when(kw) → second the keyword is really spoken (None if absent); without it the time is estimated from the text."""
     scenes, ev = [], []
+    def kt(narr, kw, *a):
+        x = when(kw) if when and kw else None
+        return _kw_time(narr, kw, *a) if x is None else x
     for i, (s, T) in enumerate(zip(script.scenes, tl)):
         d = json.loads(json.dumps(s.data))
         for key in LIST_KEYS:
             if key in d:
                 n = len(d[key])
                 for j, it in enumerate(d[key]):
-                    it["t"] = _kw_time(s.narration, it.get("kw"), T["v"], T["vd"], j, n)
+                    it["t"] = kt(s.narration, it.get("kw"), T["v"], T["vd"], j, n)
                     ev.append((it["t"], SFX_FOR.get(key, "tick")))
         for side in ("left", "right"):
             if side in d:
-                d[side]["t"] = _kw_time(s.narration, d[side].get("kw"), T["v"], T["vd"], 0 if side == "left" else 1, 2)
+                d[side]["t"] = kt(s.narration, d[side].get("kw"), T["v"], T["vd"], 0 if side == "left" else 1, 2)
                 ev.append((d[side]["t"], "tick"))
         if s.type == "dateline" and d.get("seal"):
-            d["seal_t"] = _kw_time(s.narration, d.get("seal_kw"), T["v"], T["vd"], 1, 2); ev.append((d["seal_t"], "stamp"))
+            d["seal_t"] = kt(s.narration, d.get("seal_kw"), T["v"], T["vd"], 1, 2); ev.append((d["seal_t"], "stamp"))
         if s.type == "archive":
-            d["t"] = _kw_time(s.narration, d.get("kw"), T["v"], T["vd"], 0, 4) if d.get("kw") else T["s"] + 0.2
+            d["t"] = kt(s.narration, d.get("kw"), T["v"], T["vd"], 0, 4) if d.get("kw") else T["s"] + 0.2
             ev.append((d["t"], "shutter"))
         if s.type == "map":
             d.setdefault("bounds", [95, 5, 125, 25]); d["_geo"] = geo_rings(d["bounds"])
         if s.type == "scene3d":
-            ev += world3d.time_shots(d["shots"], T, lambda kw, j, n: _kw_time(s.narration, kw, T["v"], T["vd"], j, n), log.warning)
+            ev += world3d.time_shots(d["shots"], T, lambda kw, j, n: kt(s.narration, kw, T["v"], T["vd"], j, n), log.warning)
         if "image" in d:
             d["image"] = _asset(base, d["image"])
         if i:
@@ -202,7 +206,7 @@ def render_frames(html: Path, out_dir: Path, fps: int = 30, chunk: int = 300, ti
 def run_motion(proj: Project, stages: set[str] | None = None) -> dict:
     mc = proj.motion
     out = proj.p(proj.out_dir); out.mkdir(parents=True, exist_ok=True)
-    cache = Cache(proj.p(proj.cache_dir))
+    cache = kho.of(proj.root)
     script = MotionScript.model_validate_json(proj.p(mc.script).read_text(encoding="utf-8"))
     style = script.style or mc.style
     lines = [Line(f"m{i:02d}", s.narration, "narrator", 0) for i, s in enumerate(script.scenes)]
@@ -215,6 +219,8 @@ def run_motion(proj: Project, stages: set[str] | None = None) -> dict:
                                                    "spans": [[x["s"] + (0.5 if i else 0), x["e"] - 0.4] for i, x in enumerate(tl)]}),
                                        encoding="utf-8")
     if stages == {"stills"}:
+        for f in (out / "stills").glob("still_*.jpg"):             # shots of an older script
+            f.unlink()
         st = render_frames(html, out / "stills", times=still_times(script, data))
         return {"stills": [str(p) for p in st], "seconds": total}
 

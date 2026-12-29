@@ -5,7 +5,8 @@ from pathlib import Path
 import numpy as np
 from ..config import Project
 from ..core import audio as A, publish as P, subs
-from ..core.cache import Cache
+from ..core import kho
+from ..core.kho import Kho
 from ..core.ffmpeg import duration, run
 from ..core.log import get
 from ..core.textnorm import normalize_vi
@@ -107,7 +108,9 @@ def check(proj: Project) -> dict:
         table.append(f"cảnh {s['k']:3d}  {sp.get('kind', 'wide'):8s} {sp.get('set', ''):8s} {s['t0']:6.1f}-{s['t1']:6.1f}s  câu {r}")
     words = sum(len(s["text"].split()) for s in tl.S.values())
     table.append(f"{len(tl.S)} câu, {words} tiếng, {len(tl.shots)} cảnh, ước {tl.duration / 60:.1f} phút")
-    return {"table": table, "warnings": lint(story, tl, proj.p(proj.puppet.sources).exists()), "seconds": tl.duration}
+    r = {"table": table, "warnings": lint(story, tl, proj.p(proj.puppet.sources).exists()), "seconds": tl.duration}
+    (proj.p(proj.out_dir) / "kiem_tra.json").write_text(json.dumps(r, ensure_ascii=False, indent=1), encoding="utf-8")
+    return r
 
 
 def stills(proj: Project, fracs=(0.5,)) -> list[str]:
@@ -115,6 +118,8 @@ def stills(proj: Project, fracs=(0.5,)) -> list[str]:
     from . import vn
     vn.set_brand(proj.brand.watermark_text, proj.brand.watermark_opacity)
     d, _ = _draft(proj); render._G.clear()
+    for f in (d / "work").glob("sheet_*.jpg"):                  # sheets of an older, longer story
+        f.unlink()
     return render.stills(str(d), None, list(fracs))
 
 
@@ -146,7 +151,7 @@ def _render_shots(render, d: Path, cfg, brand):
         raise RuntimeError("còn cảnh chưa dựng xong")
 
 
-def _sound(proj: Project, d: Path, out: Path, total: float, cache: Cache) -> Path:
+def _sound(proj: Project, d: Path, out: Path, total: float, cache: Kho) -> Path:
     from engine import audio as E
     import soundfile as sf
     E.build(str(d), proj.puppet.mood); work = d / "work"
@@ -169,7 +174,7 @@ def run_puppet(proj: Project, stages: set[str] | None = None) -> dict:
     if stages == {"stills"}:
         return {"stills": stills(proj)}
     cfg = proj.puppet; out = proj.p(proj.out_dir); out.mkdir(parents=True, exist_ok=True)
-    cache = Cache(proj.p(proj.cache_dir)); render = bridge.load(cfg.res)
+    cache = kho.of(proj.root); render = bridge.load(cfg.res)
     from . import vn
     from engine.timing import norm
     brand = (proj.brand.watermark_text, proj.brand.watermark_opacity); vn.set_brand(*brand)

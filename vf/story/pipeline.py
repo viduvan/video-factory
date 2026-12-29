@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 from ..config import Project
-from ..core.cache import Cache
+from ..core import kho
 from ..core.tts import TTSService
 from ..core import audio as A, subs as S, publish as P
 from ..core.video import render as R
@@ -18,7 +18,7 @@ log = get("vf.story")
 def run(proj: Project, stages: set[str] | None = None) -> dict:
     sc = proj.story
     out = proj.p(proj.out_dir); out.mkdir(parents=True, exist_ok=True)
-    cache = Cache(proj.p(proj.cache_dir))
+    cache = kho.of(proj.root)
     want = (lambda s: stages is None or s in stages)
 
     # 1. ingest
@@ -32,7 +32,8 @@ def run(proj: Project, stages: set[str] | None = None) -> dict:
         return {"lines": len(lines)}
 
     # 2. TTS (cached, parallel, QC)
-    rendered = TTSService(proj.tts, cache, inbox=proj.p("tts_inbox")).render_all(lines)
+    from ..voice.takes import chosen
+    rendered = chosen(proj.root, lines) or TTSService(proj.tts, cache, inbox=proj.p("tts_inbox")).render_all(lines)
     flagged = [{"id": r.line.id, "qc": r.qc, "text": r.line.text[:80]} for r in rendered if r.qc]
     (out / "qc_report.json").write_text(json.dumps(flagged, ensure_ascii=False, indent=2), encoding="utf-8")
 

@@ -157,7 +157,7 @@ def test_aistudio_inbox_flow(story_proj, tmp_path):
 def test_fallback_chain_ratelimited(tmp_path):
     from vf.core.tts import TTSService, Line, RateLimited
     from vf.core.tts.base import register, TTSProvider
-    from vf.core.cache import Cache
+    from vf.core.kho import Kho
     from vf.config import TTSCfg, VoiceCfg
 
     @register
@@ -165,6 +165,6 @@ def test_fallback_chain_ratelimited(tmp_path):
         name = "t_busy"
         def synthesize(self, req, out):
             raise RateLimited("429")
-    svc = TTSService(TTSCfg(narrator=VoiceCfg(provider="t_busy,dummy")), Cache(tmp_path))
+    svc = TTSService(TTSCfg(narrator=VoiceCfg(provider="t_busy,dummy")), Kho(tmp_path))
     r = svc.render_one(Line("x1", "Xin chào các bạn, đây là thử nghiệm dự phòng."))
     assert r.duration > 1

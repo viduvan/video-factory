@@ -3,7 +3,7 @@ from vf.story import ingest
 from vf.core import subs as S
 from vf.core.audio import Cue
 from vf.core.publish import chapters
-from vf.core.cache import key
+from vf.core.kho import key
 
 AUD = SimpleNamespace(pause_sentence=0.3, pause_paragraph=0.8, pause_chapter=2.0)
 

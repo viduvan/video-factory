@@ -19,6 +19,7 @@ class Orchestrator:
         self.reviewer = Reviewer()
         self.log_path = ctx.out / "agent_log.jsonl"
         self.state_path = ctx.out / "run_state.json"
+        self._asked: set[tuple[str, str]] = set()
 
     # ---------- bookkeeping ----------
     def _event(self, **kw):
@@ -118,8 +119,11 @@ class Orchestrator:
             by_target.setdefault(t.id, []).insert(0, f"[run] {rep.notes}")
         self._event(type="reject", task=t.id, reasons=notes, metrics=rep.metrics)
         log.info("✘ %s chưa đạt: %s", t.id, " | ".join(notes)[:300])
+        by_human = bool(failed) and rep.ok and all(rep.checks[c.id]["judge"] == "human" for c in failed)
         for target, msgs in by_target.items():
             tt = self.tasks[target]
+            if by_human and (ask := (t.id, " ; ".join(msgs))) not in self._asked:      # a new wish of the user is not a failed attempt
+                self._asked.add(ask); tt.max_attempts += 1
             # carry evidence (e.g. bad line ids) to the upstream worker
             tt.inputs.setdefault("rework_evidence", {}).update(rep.metrics.get("rework_evidence", {}))
             if tt.attempt >= tt.max_attempts:

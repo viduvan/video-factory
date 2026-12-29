@@ -3,7 +3,7 @@ import stat
 import pytest
 from vf.config import MusicCfg
 from vf.core import gen
-from vf.core.cache import Cache
+from vf.core.kho import Kho
 
 
 @pytest.fixture
@@ -23,7 +23,7 @@ def test_stableaudio_cli_and_seed(fake_sa3, tmp_path):
 
 
 def test_stableaudio_track_len_is_capped(fake_sa3, tmp_path):
-    tracks = gen.music_tracks("calm", 200, Cache(tmp_path / "c"), "stableaudio", track_len=150)
+    tracks = gen.music_tracks("calm", 200, Kho(tmp_path / "c"), "stableaudio", track_len=150)
     args = fake_sa3.read_text().splitlines()
     assert len(tracks) == 2 and float(args[args.index("--duration") + 1]) == 120
 

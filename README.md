@@ -1,20 +1,34 @@
 # Video Factory (vf)
 
-Bộ công cụ dựng video end-to-end, điều khiển hoàn toàn bằng dữ liệu. Có 2 dây chuyền:
+Bộ công cụ dựng video từ đầu đến cuối trên máy này. Cách dùng chính là giao diện web **VF Studio**; mọi việc cũng chạy được bằng lệnh `vf`.
 
-| Dây chuyền | Dùng cho | Đầu vào | Đầu ra |
+## Mở VF Studio
+```bash
+conda activate video-factory
+pip install -e ".[ui]"        # một lần
+vf ui --tao-bieu-tuong        # một lần: tạo biểu tượng trong danh sách ứng dụng và ngoài màn hình
+vf ui                         # hoặc bấm biểu tượng VF Studio
+```
+Trình duyệt tự mở http://127.0.0.1:8787. Giữ cửa sổ terminal mở trong lúc làm; đóng cửa sổ hoặc Ctrl+C là tắt. Bấm biểu tượng khi VF Studio đang chạy thì chỉ mở trang.
+**Hướng dẫn từng bước** nằm ngay trong giao diện, mục *Hướng dẫn*. Muốn bỏ biểu tượng: xoá `~/.local/share/applications/vf-studio.desktop` và `vf-studio.desktop` ngoài màn hình.
+
+## Các loại phim
+| Loại | Dùng cho | Đầu vào | Đầu ra |
 |---|---|---|---|
-| `docu` | Phim tư liệu/giáo dục ngắn (kiểu ĐKNT 1907) | `scenes.json` + clip (Flow/Veo) | MP4 không phụ đề, MP4 phụ đề VI/EN, ASS/SRT, metadata |
-| `story` | Truyện nghe 30 phút – 5 giờ (6 preset) | `.txt` truyện | MP4 (nền lặp, stream-copy), SRT kèm, chương YouTube |
+| `story` | Truyện audio, tới 5 giờ (6 kiểu) | `.txt`, `.docx` | MP4 hoặc M4A, SRT, chương YouTube |
+| `footage` | Phim tư liệu ghép từ phim, ảnh, đồ hoạ | `loi.json` + `phim.json` | MP4 1080p có phụ đề, SRT |
+| `docu` | Phim ngắn từ clip AI (kiểu ĐKNT 1907) | `scenes.json` + clip (Flow/Veo) | MP4 không phụ đề, MP4 phụ đề VI/EN, ASS/SRT, metadata |
+| `motion` | Đồ hoạ chuyển động | `motion.json` | MP4 |
+| `puppet` | Hoạt hình nhân vật 2D | `story.json`, `script.txt` | MP4 |
 
 > Nguyên tắc: **timeline là dữ liệu**. Không gõ tay mốc giây. Sửa file → `vf run` → chỉ phần thay đổi được làm lại (cache theo hash).
 
-## Cài đặt
+## Cài đặt để dùng bằng lệnh
 ```bash
 pip install -e ".[dev]"          # + ".[gemini]" / ".[edge]" khi chốt engine
 # cần ffmpeg + ffprobe trong PATH
 vf info                           # xem engine & preset đang có
-pytest -q                         # 8 test (unit + e2e với engine dummy)
+pytest -q                         # vài phút; dùng giọng giả, không cần GPU
 ```
 
 ## Dùng nhanh
@@ -26,13 +40,42 @@ vf init docu projects/phim1
 vf run projects/phim1/project.yaml --only prompts   # xuất veo_prompts.txt (dùng với Flow ngay hôm nay)
 ```
 
+## VF Studio làm được gì
+**Truyện audio (trọn gói):** dán chữ hoặc mở `.txt`/`.docx` → vai và giọng (Qwen3 đoán vai, bạn sửa) → thu, nghe, thu lại → hình (một màu, ảnh, clip, FLUX vẽ từng chương)
+và nhạc (file của bạn hoặc Stable Audio) → xem thử 1 phút → xuất cả truyện, vài chương, hoặc chia tập → đo chất lượng, soạn nội dung YouTube, chốt bản.
+Mỗi lần xuất là một file mới trong `projects/<truyện>/ban_xuat/`. Bản chốt khoá truyện; muốn sửa tiếp thì tạo bản sao.
+
+**Phim tư liệu (trọn gói):** kịch bản và phòng thu → **Hình**: thêm phim, ảnh từ máy, tải YouTube, hoặc dùng mẫu đồ hoạ; bấm vào một từ để đổi hình đúng lúc từ đó được đọc
+→ **Nhạc & chữ**: nhạc và thẻ theo chương; bấm vào một từ để hiện ngày, chữ lớn, tiếng động → **Xuất**: xem thử 540p, bản đầy đủ 1080p, cả phim hoặc vài chương → đo, bấm vào chỗ chưa đạt để xem, chốt.
+Sửa lời làm mất từ đã gắn thì cảnh hiện "Gắn lại". File nguồn bị chuyển hoặc xoá thì bấm vào nguồn, chọn lại file; các cảnh giữ nguyên. Phim làm bằng script riêng (có `cong_cu/kich_hinh.py`): mở bước Hình, bấm "Chuyển sang VF Studio"; phim cũ giữ nguyên.
+Tải YouTube cần `yt-dlp`; quyền dùng video do bạn tự bảo đảm.
+
+Lớp đồ hoạ riêng: đặt `do_hoa/mau.js` (`const CANH = {ten: (l, k) => html}`, l là giây từ đầu cảnh, k("cụm từ") là giây cụm từ được đọc) và `do_hoa/mau.css` trong thư mục phim.
+Mọi thứ nằm trong `phim.json` (cấu trúc: đầu file `vf/footage/phim.py`), nên cũng sửa và dựng được bằng lệnh:
+```bash
+vf footage moc projects/<phim>            # độ dài, số cảnh, chỗ cần sửa (chưa dựng hình)
+vf run projects/<phim>/project.yaml       # ra ban_xuat/v1_….mp4, có đo chất lượng
+vf footage nhap projects/<phim cũ> projects/<phim mới>   # nạp phim làm bằng cong_cu/kich_hinh.py, không sửa phim cũ
+```
+`vf run` / `vf agents run` dùng lượt thu đã chọn trong VF Studio khi mọi câu của truyện đã thu.
+
+**Docu, motion, puppet:** bấm "+ Loại khác". Mỗi dự án có các mục: Dựng phim (ảnh mẫu, clip từng cảnh, đội agent), Nội dung (sửa thẳng `scenes.json`, `motion.json`, `script.txt`…,
+máy kiểm cú pháp khi lưu), Cấu hình (giữ nguyên ghi chú trong `project.yaml`), Giọng AI Studio, Kiểm tra & đăng. Với docu, bạn duyệt hoặc trả về ngay trên trang; đội agent làm tiếp sau đó.
+
+**Kho tư liệu** (`projects/_kho/`): mọi giọng, nhạc, ảnh, cảnh và bản phim máy tạo ra được ghi vào `kho.db` (SQLite), file nằm cạnh đó.
+Phim nào cần thứ đã có thì lấy ra dùng, không tạo lại. Trang Kho tư liệu cho tìm không dấu, xem, nghe và đưa vào phim khác. Kho thay cho `.vfcache` trong từng dự án:
+tư liệu cũ được nhận vào kho một lần bằng liên kết cứng, thư mục `.vfcache` cũ vẫn còn nguyên. Muốn chuyển hoặc sao lưu, chép cả thư mục `_kho`.
+Mỗi lần `vf run` hoặc `vf agents run` dựng xong, phim được giữ thành `ban_xuat/v<N>_….mp4`; `out/` chỉ là chỗ làm việc.
+
+Nhật ký các việc nặng: `projects/_studio/tien_trinh.log`. Thiết kế: `docs/superpowers/specs/2026-12-28-vf-studio-ui-design.md`.
+
 ## Cấu trúc
 ```
 vf/
 ├─ config.py              project.yaml schema (pydantic) + merge preset
 ├─ cli.py                 vf run | init | info
 ├─ core/
-│  ├─ cache.py            cache theo nội dung (hash)
+│  ├─ kho.py              kho tư liệu: SQLite + file, dùng chung mọi phim
 │  ├─ ffmpeg.py           wrapper ffmpeg/ffprobe
 │  ├─ tts/                interface + registry + service (song song, cache, QC, retry)
 │  │  └─ providers/       dummy (test) · gemini · edge   ← thêm engine = thêm 1 file
@@ -41,6 +84,10 @@ vf/
 │  ├─ subs.py             SRT/ASS, tách câu dài, chống chồng, chữ tiêu đề gắn cảnh + fade
 │  ├─ publish.py          chương YouTube, mô tả, thẻ → youtube_metadata.json
 │  └─ video/              normalize, ken burns, loop stream-copy, xfade chain, mux, burn, watermark
+├─ ui/                    VF Studio: server.py, jobs.py (hàng đợi), worker.py (tiến trình GPU), static/ (trang web)
+├─ voice/                 kho giọng, thu nhiều lượt, chấm bằng Whisper
+├─ footage/               phim tư liệu: mốc giờ, hình, chữ, trộn tiếng, xuất
+├─ panel.py               bảng điều khiển docu, motion, puppet
 ├─ story/                 ingest (chương/đoạn/thẻ [Vai]) · pipeline · presets/*.yaml
 └─ docu/                  schema (scenes.json + bible) · clips (file | veo) · pipeline
 ```
