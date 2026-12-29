@@ -122,4 +122,6 @@ button.pic{display:block;width:100%;padding:0;border:0;border-radius:8px;overflo
 .find{margin:14px 0}.find input{flex:1;min-width:200px}
 @media(max-width:900px){.voice{grid-template-columns:38px minmax(0,1fr)}.voice>:last-child:nth-child(3){grid-column:2}}
 button.danger{background:var(--rec);border-color:var(--rec);color:var(--card)}
-@media(max-width:560px){header#top{flex-wrap:wrap;height:auto;gap:0 12px;padding:6px 14px}nav{order:3;flex-basis:100%;margin:0 -8px}#nen{margin-left:auto}}
+@media(max-width:560px){header#top{flex-wrap:wrap;height:auto;gap:0 12px;padding:6px 14px}#top nav{order:3;flex-basis:100%;flex-wrap:wrap;gap:0;margin:0 -8px}#nen{margin-left:auto}}
+nav.seg{flex:none;margin-left:0}.seg a{padding:6px 12px;border:1px solid transparent;border-radius:7px;color:var(--mute);text-decoration:none;font-size:15px}.seg a.on{background:var(--card);color:var(--ink);font-weight:600;border-color:var(--line)}
+.guide{margin:0;padding:0 0 0 24px}div.guide{padding:0}.guide>*{margin-bottom:20px}.guide li::marker{font-weight:650}.guide h2{margin-bottom:4px}

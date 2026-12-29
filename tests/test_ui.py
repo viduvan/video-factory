@@ -239,3 +239,13 @@ def test_old_film_is_only_read(web):
     s = film(web); (web.root / s / "cong_cu").mkdir(); (web.root / s / "cong_cu/kich_hinh.py").write_text("N={}")
     before = sorted(p.name for p in (web.root / s).rglob("*")); assert web.get(f"/api/p/{s}/phim").json()["nhap_duoc"]
     assert sorted(p.name for p in (web.root / s).rglob("*")) == before
+
+
+def test_help_names_real_buttons():
+    """Nút đổi tên mà hướng dẫn chưa đổi thì báo."""
+    import re
+    from pathlib import Path
+    ui = Path(__file__).resolve().parents[1] / "vf/ui"; T = (ui / "static/help.js").read_text()
+    rest = "".join(f.read_text() for f in [*ui.glob("static/*.js"), *ui.glob("*.py")] if f.name != "help.js")
+    names = set(re.findall(r"“([^”]+)”", T.split("export function")[0])) - {"…", "Chương 1: Bến sông"}
+    assert len(names) > 25 and [n for n in names if n not in rest] == []

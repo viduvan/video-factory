@@ -1,4 +1,5 @@
 // VF Studio – các trang. Dữ liệu luôn lấy từ máy chủ; trang chỉ giữ thứ đang mở và thứ đang gõ dở.
+import { pageHelp } from './help.js';
 import { $, main, S, P, KIND, PLAY, h, vn, clock, toast, api, act, dialog, audio, play, stopPlay, drawPlayer, playBtn, cur, media, frame, loadProject, keep, quiet } from './lib.js';
 import { STORY, loadStory, presetPicker, guessRoles } from './story.js';
 import { FILM, loadFilm } from './film.js';
@@ -17,7 +18,7 @@ async function pageProjects(live = () => true) {
       h('div', {}, x.locked ? h('span', { className: 'chip ok' }, 'Đã chốt') : h('span', { className: 'small mute' }, KIND[x.kind])),
       isPanel(x.kind) ? h('div', { className: 'small mute' }, x.trang_thai) : h('div', {}, h('div', { className: 'meter' }, h('i', { style: `width:${100 * x.ok / (x.total || 1)}%` }), h('i', { className: 'low', style: `width:${100 * x.low / (x.total || 1)}%` })),
         h('div', { className: 'small mute num', style: 'margin-top:5px' }, x.total ? `${x.ok}/${x.total} câu đạt${x.low ? `, ${x.low} khớp thấp` : ''} · ${clock(x.seconds)}` : 'Chưa có lời')))))
-      : h('div', { className: 'list empty' }, h('p', {}, 'Chưa có dự án nào. Bấm “+ Truyện audio” hoặc “+ Phim tư liệu” để bắt đầu.')),
+      : h('div', { className: 'list empty' }, h('p', {}, 'Chưa có dự án nào. Bấm “+ Truyện audio” hoặc “+ Phim tư liệu” để bắt đầu.'), h('p', {}, h('a', { href: '#/huong-dan' }, 'Xem hướng dẫn từng bước'))),
     rest.length ? h('details', { style: 'margin-top:22px' }, h('summary', { className: 'mute' }, `${rest.length} thư mục chưa mở được trong phòng thu`),
       h('ul', { className: 'mute small' }, rest.map(x => h('li', {}, x.title, x.msg ? `: ${x.msg}` : '')))) : '');
 }
@@ -48,7 +49,7 @@ const record = body => act(async () => { await api(cur() + '/record', body); toa
 async function refresh() { await loadProject(S.p.slug); keep(drawVoice); }
 
 function drawVoice() {
-  const p = S.p, lines = p.lines.filter(x => x.tt !== 'goc'), todo = lines.filter(FILTER.todo[1]).length, busy = new Set(p.busy), noVoice = !p.config.voice || !!S.voices && !S.voices.some(x => x.ref === p.config.voice);
+  const p = S.p, lines = p.lines.filter(x => x.tt !== 'goc'), todo = lines.filter(FILTER.todo[1]).length, busy = new Set(p.busy), noVoice = lackVoice();
   const chs = [...new Set(p.lines.map(x => x.ch))]; if (S.ch != null && !chs.includes(S.ch)) S.ch = null;
   if (S.ch == null && p.lines.length > 300) S.ch = chs[0];
   const count = c => { const L = lines.filter(x => c == null || x.ch === c); return `${L.filter(x => x.tt === 'dat').length}/${L.length}`; };
@@ -70,6 +71,7 @@ function drawVoice() {
         rows.length ? h('div', { className: 'list' }, rows.map(x => lineRow(x, busy))) : h('div', { className: 'list empty' }, p.lines.length ? 'Không có câu nào trong mục này.' : h('p', {}, 'Chưa có lời đọc. Sang bước đầu để nhập.'))))));
   drawPlayer();
 }
+const lackVoice = () => !S.p.config.voice || !!S.voices && !S.voices.some(x => x.ref === S.p.config.voice);      // chưa chọn, hoặc giọng đã bị xoá
 function lineRow(x, busy) {
   const ro = S.p.locked, wait = busy.has(x.id), [t, c] = wait ? ['Đang chờ thu', 'warn'] : TT[x.tt];
   return h('div', { className: 'row', id: 'c' + x.id }, x.wav ? playBtn(media(x.wav, x.v), x.id, x.t) : h('span'),
@@ -80,7 +82,7 @@ function lineRow(x, busy) {
     x.tt === 'goc' ? h('span') : h('div', { className: 'acts' },
       x.wav ? h('button', { className: 'quiet', 'data-k': 't' + x.id, 'aria-expanded': String(S.open === x.id), onclick: act(() => toggleTakes(x.id)) }, 'Các lượt') : null,
       x.wav && !ro && !['cu', 'giong'].includes(x.tt) ? h('button', { className: 'quiet' + (x.da_nghe ? ' on' : ''), 'data-k': 'h' + x.id, 'aria-pressed': String(!!x.da_nghe), onclick: act(() => heard(x)) }, x.da_nghe ? '✓ Đã nghe' : 'Đã nghe') : null,
-      ro ? null : h('button', { 'data-k': 'r' + x.id, disabled: wait || !S.p.config.voice, onclick: record({ ids: [x.id] }) }, x.wav ? 'Thu lại' : 'Thu')),
+      ro ? null : h('button', { 'data-k': 'r' + x.id, disabled: wait || lackVoice(), onclick: record({ ids: [x.id] }) }, x.wav ? 'Thu lại' : 'Thu')),
     S.open === x.id ? h('div', { className: 'takes' }, S.takes.map(k => h('div', { className: 'take' }, playBtn(media(k.wav, k.n), `${x.id}/${k.n}`, x.t),
       h('div', {}, h('b', {}, k.n ? `Lượt ${+k.n}` : 'Lượt cũ'), h('span', { className: 'mute num' }, `  ${vn(k.dai)} giây · khớp ${vn(k.diem, 2)}${k.luc ? ' · ' + k.luc.slice(0, 16) : ''}${k.t !== x.t ? ' · thu theo lời cũ' : ''}`),
         h('div', { className: 'small mute' }, k.nghe)),
@@ -220,12 +222,12 @@ async function go() {
     S.dirty = false; location.hash = want; return;
   }
   shownHash = location.hash; const me = ++token; route = location.hash.replace(/^#\//, '').split('/').map(decodeURIComponent);
-  document.querySelectorAll('nav a').forEach(a => { const k = a.getAttribute('href').slice(2); (k === route[0] || (!k && ['', 'p'].includes(route[0]))) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
+  document.querySelectorAll('#top nav a').forEach(a => { const k = a.getAttribute('href').slice(2); (k === route[0] || (!k && ['', 'p'].includes(route[0]))) ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); });
   try {
     if (route[0] === 'p') { if (S.p?.slug !== route[1]) { S.ch = null; S.open = null; S.filter = 'all'; stopPlay(); } S.voices ??= await api('/voices'); await loadProject(route[1]); if (S.p.panel) await loadPanel(route[1]); if (me !== token) return; if (S.p.panel) { await (PANEL[route[2]] || PANEL.dung)(); if (me === token) scrollTo(0, 0); return; } if (S.p.kind === 'truyen' && route[2] !== 'thu') { await loadStory(); if (me !== token) return; }
       if (S.p.kind === 'tulieu' && FILM[route[2]]) { await loadFilm(); if (me !== token) return; }
       if (pages()[route[2]]) pages()[route[2]](); else route[2] === 'loi' ? drawScript() : drawVoice(); }
-    else if (route[0] === 'giong') await pageVoices(() => me === token); else if (route[0] === 'viec') pageJobs(); else if (route[0] === 'kho') await pageStore(() => me === token); else await pageProjects(() => me === token);
+    else if (route[0] === 'giong') await pageVoices(() => me === token); else if (route[0] === 'viec') pageJobs(); else if (route[0] === 'huong-dan') pageHelp(route[1]); else if (route[0] === 'kho') await pageStore(() => me === token); else await pageProjects(() => me === token);
     if (me === token) scrollTo(0, 0);
   } catch (e) { if (me !== token) return; main.replaceChildren(h('div', { className: 'list empty' }, h('p', {}, e.message), h('a', { href: '#/' }, 'Về danh sách dự án'))); }
 }
